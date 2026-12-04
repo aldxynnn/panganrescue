@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js & TypeScript build artifacts
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment files (keep .env.example)
+.env*
+!.env.example
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Vercel & local OS
+.vercel
+.DS_Store
+Thumbs.db

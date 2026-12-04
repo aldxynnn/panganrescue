@@ -1,0 +1,231 @@
+export type OrganizationType =
+  | "hotel"
+  | "bakery"
+  | "restaurant"
+  | "supermarket"
+  | "orphanage"
+  | "food_bank"
+  | "street_outreach"
+  | "individual";
+
+export type UserRole = "donor" | "recipient" | "courier" | "admin";
+
+export type PublicSignupRole = Exclude<UserRole, "admin">;
+
+export type StorageType = "ambient" | "chilled" | "frozen";
+
+export type ListingStatus =
+  "available" | "urgent" | "claimed" | "picked_up" | "delivered" | "expired" | "cancelled";
+
+export type ClaimStatus = "claimed" | "en_route" | "picked_up" | "delivered" | "cancelled";
+
+export type VisualUrgency = "ok" | "urgent" | "critical" | "expired";
+
+export type SafetyChecklist = {
+  packaging_intact: boolean;
+  temperature_verified: boolean;
+  allergen_labeled: boolean;
+  notes?: string;
+};
+
+export type ProfileRow = {
+  id: string;
+  full_name: string;
+  organization_name: string | null;
+  organization_type: OrganizationType;
+  role: UserRole;
+  phone: string | null;
+  verified: boolean;
+  location: unknown | null;
+  address: string | null;
+  created_at: string;
+};
+
+export type ProfileInsert = {
+  id: string;
+  full_name: string;
+  organization_name?: string | null;
+  organization_type: OrganizationType;
+  role: UserRole;
+  phone?: string | null;
+  verified?: boolean;
+  location?: unknown | null;
+  address?: string | null;
+  created_at?: string;
+};
+
+export type ProfileUpdate = {
+  full_name?: string;
+  organization_name?: string | null;
+  organization_type?: OrganizationType;
+  role?: UserRole;
+  phone?: string | null;
+  verified?: boolean;
+  location?: unknown | null;
+  address?: string | null;
+};
+
+export type SurplusListingRow = {
+  id: string;
+  donor_id: string;
+  title: string;
+  food_category: string;
+  storage_type: StorageType;
+  quantity_portions: number;
+  weight_kg: number;
+  safe_until: string;
+  status: ListingStatus;
+  pickup_address: string;
+  location: unknown;
+  image_url: string | null;
+  safety_notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SurplusListingInsert = {
+  id?: string;
+  donor_id: string;
+  title: string;
+  food_category: string;
+  storage_type: StorageType;
+  quantity_portions: number;
+  weight_kg: number;
+  safe_until: string;
+  status?: ListingStatus;
+  pickup_address: string;
+  location: unknown;
+  image_url?: string | null;
+  safety_notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SurplusListingUpdate = {
+  title?: string;
+  food_category?: string;
+  storage_type?: StorageType;
+  quantity_portions?: number;
+  weight_kg?: number;
+  safe_until?: string;
+  status?: ListingStatus;
+  pickup_address?: string;
+  location?: unknown;
+  image_url?: string | null;
+  safety_notes?: string | null;
+  updated_at?: string;
+};
+
+export type ClaimRow = {
+  id: string;
+  listing_id: string;
+  recipient_id: string;
+  courier_id: string | null;
+  claimed_portions: number;
+  handover_code: string;
+  status: ClaimStatus;
+  safety_checklist: SafetyChecklist;
+  pickup_photo_url: string | null;
+  delivery_photo_url: string | null;
+  claimed_at: string;
+  delivered_at: string | null;
+};
+
+export type ClaimInsert = {
+  id?: string;
+  listing_id: string;
+  recipient_id: string;
+  courier_id?: string | null;
+  claimed_portions: number;
+  handover_code: string;
+  status?: ClaimStatus;
+  safety_checklist?: SafetyChecklist;
+  pickup_photo_url?: string | null;
+  delivery_photo_url?: string | null;
+  claimed_at?: string;
+  delivered_at?: string | null;
+};
+
+export type ClaimUpdate = {
+  courier_id?: string | null;
+  claimed_portions?: number;
+  status?: ClaimStatus;
+  safety_checklist?: SafetyChecklist;
+  pickup_photo_url?: string | null;
+  delivery_photo_url?: string | null;
+  delivered_at?: string | null;
+};
+
+export type ImpactEventRow = {
+  id: string;
+  claim_id: string;
+  weight_kg: number;
+  portions: number;
+  co2_saved_kg: number;
+  recorded_at: string;
+};
+
+export type ImpactEventInsert = {
+  id?: string;
+  claim_id: string;
+  weight_kg: number;
+  portions: number;
+  co2_saved_kg: number;
+  recorded_at?: string;
+};
+
+export type ImpactEventUpdate = {
+  weight_kg?: number;
+  portions?: number;
+  co2_saved_kg?: number;
+  recorded_at?: string;
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow;
+        Insert: ProfileInsert;
+        Update: ProfileUpdate;
+        Relationships: [];
+      };
+      surplus_listings: {
+        Row: SurplusListingRow;
+        Insert: SurplusListingInsert;
+        Update: SurplusListingUpdate;
+        Relationships: [];
+      };
+      claims: {
+        Row: ClaimRow;
+        Insert: ClaimInsert;
+        Update: ClaimUpdate;
+        Relationships: [];
+      };
+      impact_events: {
+        Row: ImpactEventRow;
+        Insert: ImpactEventInsert;
+        Update: ImpactEventUpdate;
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      claim_surplus_listing: {
+        Args: {
+          p_listing_id: string;
+          p_portions: number;
+        };
+        Returns: ClaimRow;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};

@@ -1,0 +1,143 @@
+import { Clock, MapPin, Package } from "lucide-react";
+import { ActionableEmptyState } from "@/components/features/states/async-states";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requirePageUser } from "@/lib/auth/page-guard";
+import { formatCountdown, resolveExpiryStatus, resolveVisualUrgency } from "@/lib/domain/expiry";
+import { summarizeImpactEvents } from "@/lib/domain/impact";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const { profile, supabase } = await requirePageUser("/login");
+
+  const [{ data: listings }, { data: impactEvents }] = await Promise.all([
+    supabase
+      .from("surplus_listings")
+      .select(
+        "id, title, storage_type, quantity_portions, weight_kg, safe_until, status, pickup_address",
+      )
+      .in("status", ["available", "urgent"])
+      .order("safe_until", { ascending: true })
+      .limit(12),
+    supabase.from("impact_events").select("weight_kg, portions, co2_saved_kg").limit(200),
+  ]);
+
+  const impact = summarizeImpactEvents(impactEvents ?? []);
+  const now = new Date();
+  const activeListings = (listings ?? []).filter(
+    (item) => resolveExpiryStatus(item.status, item.safe_until, now) !== "expired",
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
+            {profile?.role ?? "recipient"} workspace
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary">
+            Operations Overview
+          </h1>
+        </div>
+      </div>
+
+      {/* Telemetry Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">Active Listings</p>
+            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary">
+              {activeListings.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">Completed Rescues</p>
+            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary">
+              {impact.rescueCount}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">Surplus Rescued</p>
+            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary">
+              {impact.totalWeightKg.toFixed(1)} kg
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">CO2e Prevented</p>
+            <p className="mt-1.5 font-mono text-2xl font-bold text-brand">
+              {impact.totalCo2SavedKg.toFixed(1)} kg
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Active Rescue Queue */}
+      <Card>
+        <CardHeader className="border-b border-border pb-4">
+          <CardTitle>Urgent & Available Surplus Queue</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          {activeListings.length === 0 ? (
+            <ActionableEmptyState
+              title="No active surplus listings right now"
+              description="Active donor surplus items within their safe consumption window will appear here in real time."
+              actionLabel="Return to Public Feed"
+              actionHref="/"
+            />
+          ) : (
+            <div className="divide-y divide-border">
+              {activeListings.map((item) => {
+                const remainingMs = Date.parse(item.safe_until) - now.getTime();
+                const urgency = resolveVisualUrgency(item.safe_until, now);
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-ink-primary">{item.title}</p>
+                        <Badge variant={urgency} className="font-mono text-[11px] uppercase">
+                          {urgency}
+                        </Badge>
+                      </div>
+                      <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                        <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        {item.pickup_address}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 font-mono text-xs text-ink-primary">
+                      <span className="inline-flex items-center gap-1">
+                        <Package
+                          className="h-3.5 w-3.5 text-ink-secondary"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {item.quantity_portions} porsi ({Number(item.weight_kg).toFixed(1)} kg)
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold">
+                        <Clock
+                          className="h-3.5 w-3.5 text-ink-secondary"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {formatCountdown(remainingMs)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
