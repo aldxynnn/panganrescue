@@ -3,7 +3,11 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { nearbyListingsQuerySchema } from "@/lib/validators/matching";
 import { ServiceError } from "@/services/listings";
-import { findNearbySurplusListings, getDemoNearbySurplusListings } from "@/services/matching";
+import {
+  findNearbySurplusListings,
+  getDemoNearbySurplusListings,
+  hasAnyActiveLiveListings,
+} from "@/services/matching";
 
 function apiError(
   status: number,
@@ -50,9 +54,24 @@ export async function GET(request: Request) {
     });
   }
 
+  const strictLive = searchParams.get("strictLive") === "true";
+
   try {
     const supabase = await createServerSupabaseClient();
     const listings = await findNearbySurplusListings(supabase, parsed.data);
+
+    if (listings.length === 0 && !strictLive) {
+      const hasActiveLive = await hasAnyActiveLiveListings(supabase);
+      if (!hasActiveLive) {
+        return NextResponse.json({
+          listings: getDemoNearbySurplusListings(parsed.data),
+          source: "demo",
+          center: { lat: parsed.data.lat, lng: parsed.data.lng },
+          radiusKm: parsed.data.radiusKm,
+        });
+      }
+    }
+
     return NextResponse.json({
       listings,
       source: "supabase",

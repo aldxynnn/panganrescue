@@ -81,6 +81,24 @@ export async function findNearbySurplusListings(
 }
 
 /**
+ * Checks whether the live database currently holds at least one active, non-expired claimable listing.
+ * Used to distinguish "filter/radius returned 0 matches" from "fresh or expired seed database with 0 live rows".
+ */
+export async function hasAnyActiveLiveListings(supabase: AppSupabaseClient): Promise<boolean> {
+  const { count, error } = await supabase
+    .from("surplus_listings")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["available", "urgent"])
+    .gt("safe_until", new Date().toISOString());
+
+  if (error) {
+    return false;
+  }
+
+  return (count ?? 0) > 0;
+}
+
+/**
  * Deterministic demo-mode geospatial matching using Haversine distance & urgency-first sorting.
  */
 export function getDemoNearbySurplusListings(

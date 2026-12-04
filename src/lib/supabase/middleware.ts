@@ -32,6 +32,10 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     },
   });
 
-  await supabase.auth.getUser();
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    // Non-fatal: avoid blocking public routes if upstream auth refresh is temporarily unreachable.
+  }
   return supabaseResponse;
 }

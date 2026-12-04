@@ -69,9 +69,10 @@ function inferCityFromListing(listing: NearbySurplusListing): Exclude<CorridorCi
 interface LiveRescuePreviewProps {
   listings: readonly NearbySurplusListing[];
   source: "supabase" | "demo";
+  initialNowIso?: string;
 }
 
-export function LiveRescuePreview({ listings, source }: LiveRescuePreviewProps) {
+export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescuePreviewProps) {
   const { dict } = useI18n();
   const [cityFilter, setCityFilter] = useState<CorridorCity>("all");
   const [selectedId, setSelectedId] = useState<string>(listings[0]?.id ?? "");
@@ -223,7 +224,7 @@ export function LiveRescuePreview({ listings, source }: LiveRescuePreviewProps) 
                       <span className="truncate">{item.pickup_address}</span>
                     </p>
                   </div>
-                  <LiveCountdownBadge safeUntil={item.safe_until} />
+                  <LiveCountdownBadge safeUntil={item.safe_until} initialNowIso={initialNowIso} />
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">

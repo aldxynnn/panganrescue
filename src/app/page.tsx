@@ -77,6 +77,7 @@ async function loadLandingData(): Promise<{
 }
 
 export default async function HomePage() {
+  const nowIso = new Date().toISOString();
   const [locale, impactResult, landingData] = await Promise.all([
     getServerLocale(),
     fetchPublicImpactSummary(),
@@ -186,7 +187,11 @@ export default async function HomePage() {
 
         {/* Interactive Corridor Map & Live Queue Preview */}
         <section aria-label={dict.landing.previewAria} className="min-w-0">
-          <LiveRescuePreview listings={landingData.listings} source={landingData.listingsSource} />
+          <LiveRescuePreview
+            listings={landingData.listings}
+            source={landingData.listingsSource}
+            initialNowIso={nowIso}
+          />
         </section>
 
         {/* Concise 3-Step Operational Flow */}

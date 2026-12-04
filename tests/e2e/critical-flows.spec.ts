@@ -21,8 +21,14 @@ async function setupDeterministicPage(page: Page): Promise<string[]> {
   const runtimeErrors: string[] = [];
 
   page.on("console", (message) => {
+    const text = message.text();
     if (message.type() === "error") {
-      runtimeErrors.push(`console.error: ${message.text()}`);
+      runtimeErrors.push(`console.error: ${text}`);
+    } else if (
+      message.type() === "warning" &&
+      /hydrat|did not match|minified react error/i.test(text)
+    ) {
+      runtimeErrors.push(`console.warn(hydration): ${text}`);
     }
   });
 
@@ -203,7 +209,39 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await page.getByRole("option", { name: /Beku/i }).click();
 
     await expect(page.getByText(/Rendang Sapi Beku/i).first()).toBeVisible();
-    expect(await page.locator("h2").count()).toBe(1);
+    await expect(page.locator("h2")).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("Public /rescue hydrates SSR initialListings immediately without skeleton lock even when client refetch is slow", async ({
+    page,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Hold client /api/listings/nearby refetch open to prove SSR initialListings render immediately
+    await page.route("**/api/listings/nearby**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await route.continue();
+    });
+
+    await page.goto("/rescue", { waitUntil: "domcontentloaded" });
+
+    // Feed card should appear immediately from SSR initialData (not stuck on 4 loading skeletons)
+    await expect(
+      page.getByRole("button", { name: "Nasi Box Banquet & Ayam Panggang Menteng" }),
+    ).toBeVisible({ timeout: 2500 });
+
+    // Client buttons like ID | EN toggle remain immediately responsive
+    await page.getByTestId("lang-en").click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Live Surplus Rescue Map/i }),
+    ).toBeVisible();
+    await page.getByTestId("lang-id").click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Peta Penyelamatan Surplus Langsung/i }),
+    ).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 

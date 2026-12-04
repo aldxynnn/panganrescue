@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -118,9 +118,18 @@ interface NearbyApiResponse {
 export interface RescueWorkspaceProps {
   mode: "public" | "dashboard";
   userRole: UserRole | null;
+  initialListings?: NearbySurplusListing[];
+  initialSource?: "supabase" | "demo";
+  initialNowIso?: string;
 }
 
-export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
+export function RescueWorkspace({
+  mode,
+  userRole,
+  initialListings,
+  initialSource = "demo",
+  initialNowIso,
+}: RescueWorkspaceProps) {
   const { dict } = useI18n();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeListings();
@@ -134,7 +143,9 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
   const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
   const [storageFilter, setStorageFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(
+    () => initialListings?.[0]?.id ?? null,
+  );
   const [mobileView, setMobileView] = useState<"map" | "list">("map");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [expiredIds, setExpiredIds] = useState<Record<string, true>>({});
@@ -158,13 +169,22 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
     });
     if (storageFilter !== "all") params.set("storageType", storageFilter);
     if (categoryFilter !== "all") params.set("foodCategory", categoryFilter);
+    if (mode === "dashboard") params.set("strictLive", "true");
     return params.toString();
-  }, [center.latitude, center.longitude, radiusKm, storageFilter, categoryFilter]);
+  }, [center.latitude, center.longitude, radiusKm, storageFilter, categoryFilter, mode]);
+
+  const isDefaultQuery =
+    center.latitude === DEFAULT_SEARCH_COORDINATES.latitude &&
+    center.longitude === DEFAULT_SEARCH_COORDINATES.longitude &&
+    radiusKm === DEFAULT_RADIUS_KM &&
+    storageFilter === "all" &&
+    categoryFilter === "all";
 
   const nearbyQuery = useQuery({
     queryKey: [
       "listings",
       "nearby",
+      mode,
       center.latitude,
       center.longitude,
       radiusKm,
@@ -182,16 +202,36 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
         source: json.source ?? "demo",
       };
     },
+    ...(isDefaultQuery && initialListings !== undefined
+      ? {
+          initialData: {
+            listings: initialListings,
+            source: initialSource,
+          },
+          staleTime: 15_000,
+        }
+      : {}),
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
 
+  const showFeedSkeleton = nearbyQuery.isPending && !nearbyQuery.data;
+
   const filteredListings = useMemo(() => {
     const all = nearbyQuery.data?.listings ?? [];
-    if (urgencyFilter === "all") {
-      return all;
-    }
-    return all.filter((item) => item.visual_urgency === urgencyFilter);
-  }, [nearbyQuery.data?.listings, urgencyFilter]);
+    return all.filter((item) => {
+      if (urgencyFilter !== "all" && item.visual_urgency !== urgencyFilter) {
+        return false;
+      }
+      if (storageFilter !== "all" && item.storage_type !== storageFilter) {
+        return false;
+      }
+      if (categoryFilter !== "all" && item.food_category !== categoryFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [nearbyQuery.data?.listings, urgencyFilter, storageFilter, categoryFilter]);
 
   const selectedListing = useMemo(
     () =>
@@ -303,14 +343,16 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
               {dict.rescue.eyebrow}
             </span>
             <Badge
-              variant={realtimeStatus === "subscribed" ? "ok" : "default"}
+              variant={
+                dataSource === "supabase" && realtimeStatus === "subscribed" ? "ok" : "default"
+              }
               className="font-mono text-[10px] uppercase"
             >
               <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              {realtimeStatus === "subscribed"
-                ? dict.rescue.realtimeLive
-                : dataSource === "demo"
-                  ? dict.rescue.demoData
+              {dataSource === "demo"
+                ? dict.rescue.demoData
+                : realtimeStatus === "subscribed"
+                  ? dict.rescue.realtimeLive
                   : dict.rescue.pollingSync}
             </Badge>
           </div>
@@ -477,9 +519,9 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
             mobileView === "list" ? "block" : "hidden",
           )}
         >
-          {nearbyQuery.isLoading ? (
+          {showFeedSkeleton ? (
             <RescueFeedSkeleton rows={4} />
-          ) : nearbyQuery.isError ? (
+          ) : nearbyQuery.isError && !nearbyQuery.data ? (
             <OperationalErrorState
               message={
                 nearbyQuery.error instanceof Error
@@ -598,6 +640,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
 
                       <LiveCountdownBadge
                         safeUntil={item.safe_until}
+                        initialNowIso={initialNowIso}
                         onExpire={() => handleListingExpire(item.id)}
                       />
                     </div>
@@ -653,7 +696,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                         </span>
                       </div>
 
-                      {canClaimRole ? (
+                      {canClaimRole && dataSource === "supabase" ? (
                         <Button
                           type="button"
                           size="sm"
@@ -676,7 +719,9 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                         </Button>
                       ) : (
                         <span className="font-mono text-[11px] text-ink-secondary">
-                          {dict.rescue.recipientOnlyHint}
+                          {dataSource === "demo"
+                            ? dict.rescue.demoData
+                            : dict.rescue.recipientOnlyHint}
                         </span>
                       )}
                     </div>
@@ -709,6 +754,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                   </Badge>
                   <LiveCountdownBadge
                     safeUntil={selectedListing.safe_until}
+                    initialNowIso={initialNowIso}
                     onExpire={() => handleListingExpire(selectedListing.id)}
                   />
                 </div>
@@ -739,7 +785,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                 </span>
               </div>
 
-              {canClaimRole ? (
+              {canClaimRole && dataSource === "supabase" ? (
                 <Button
                   type="button"
                   className="min-h-[44px]"
@@ -758,7 +804,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                 </Button>
               ) : (
                 <span className="font-mono text-xs text-ink-secondary">
-                  {dict.rescue.recipientOnlyHint}
+                  {dataSource === "demo" ? dict.rescue.demoData : dict.rescue.recipientOnlyHint}
                 </span>
               )}
             </div>

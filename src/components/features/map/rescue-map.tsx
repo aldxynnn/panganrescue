@@ -1,18 +1,15 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Crosshair, Loader2 } from "lucide-react";
-import {
-  LngLatBounds,
+import { Crosshair, Loader2, MapPin } from "lucide-react";
+import type {
+  GeoJSONSource,
   Map as MapLibreMap,
   Marker,
-  NavigationControl,
   Popup,
-  setWorkerUrl,
-  type GeoJSONSource,
-  type StyleSpecification,
+  StyleSpecification,
 } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CORRIDOR_PRESETS,
   RADIUS_OPTIONS_KM,
@@ -25,6 +22,8 @@ import type { Dictionary } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 import type { NearbySurplusListing } from "@/services/matching";
 import type { VisualUrgency } from "@/types/database";
+
+type MapLibreModule = typeof import("maplibre-gl");
 
 const OPENFREEMAP_POSITRON_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
@@ -63,6 +62,19 @@ const URGENCY_HEX: Readonly<Record<VisualUrgency, string>> = {
   critical: "#DC2626",
   expired: "#6B7280",
 };
+
+function hasWebGLSupport(): boolean {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return false;
+  }
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
 
 function getZoomForRadiusKm(radiusKm: number): number {
   if (radiusKm <= 3) return 13.2;
@@ -112,44 +124,48 @@ function buildPopupElement(listing: NearbySurplusListing, dict: Dictionary): HTM
 }
 
 function ensureRadiusOverlay(map: MapLibreMap, center: GeoCoordinate, radiusKm: number): void {
-  if (!map.isStyleLoaded()) {
-    return;
+  try {
+    if (!map.isStyleLoaded()) {
+      return;
+    }
+
+    const feature = createRadiusCircleGeoJson(center.longitude, center.latitude, radiusKm);
+    const existingSource = map.getSource(RADIUS_SOURCE_ID) as GeoJSONSource | undefined;
+
+    if (existingSource) {
+      existingSource.setData(feature);
+      return;
+    }
+
+    map.addSource(RADIUS_SOURCE_ID, {
+      type: "geojson",
+      data: feature,
+    });
+
+    map.addLayer({
+      id: RADIUS_FILL_LAYER_ID,
+      type: "fill",
+      source: RADIUS_SOURCE_ID,
+      paint: {
+        "fill-color": "#0F5132",
+        "fill-opacity": 0.06,
+      },
+    });
+
+    map.addLayer({
+      id: RADIUS_LINE_LAYER_ID,
+      type: "line",
+      source: RADIUS_SOURCE_ID,
+      paint: {
+        "line-color": "#0F5132",
+        "line-width": 1.5,
+        "line-opacity": 0.45,
+        "line-dasharray": [3, 2],
+      },
+    });
+  } catch {
+    // Non-fatal: map continues without overlay if style is mid-transition.
   }
-
-  const feature = createRadiusCircleGeoJson(center.longitude, center.latitude, radiusKm);
-  const existingSource = map.getSource(RADIUS_SOURCE_ID) as GeoJSONSource | undefined;
-
-  if (existingSource) {
-    existingSource.setData(feature);
-    return;
-  }
-
-  map.addSource(RADIUS_SOURCE_ID, {
-    type: "geojson",
-    data: feature,
-  });
-
-  map.addLayer({
-    id: RADIUS_FILL_LAYER_ID,
-    type: "fill",
-    source: RADIUS_SOURCE_ID,
-    paint: {
-      "fill-color": "#0F5132",
-      "fill-opacity": 0.06,
-    },
-  });
-
-  map.addLayer({
-    id: RADIUS_LINE_LAYER_ID,
-    type: "line",
-    source: RADIUS_SOURCE_ID,
-    paint: {
-      "line-color": "#0F5132",
-      "line-width": 1.5,
-      "line-opacity": 0.45,
-      "line-dasharray": [3, 2],
-    },
-  });
 }
 
 /**
@@ -160,58 +176,63 @@ function applyMarkerAntiCollisionOffsets(
   map: MapLibreMap,
   store: Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>,
 ): void {
-  const entries = Array.from(store.values());
-  if (entries.length <= 1) {
-    for (const entry of entries) {
-      entry.marker.setOffset([0, 0]);
+  try {
+    const entries = Array.from(store.values());
+    if (entries.length <= 1) {
+      for (const entry of entries) {
+        entry.marker.setOffset([0, 0]);
+      }
+      return;
     }
-    return;
-  }
 
-  const placed: Array<{ x: number; y: number }> = [];
-  const minDx = 54;
-  const minDy = 30;
+    const placed: Array<{ x: number; y: number }> = [];
+    const minDx = 54;
+    const minDy = 30;
 
-  for (const entry of entries) {
-    const lngLat = entry.marker.getLngLat();
-    const base = map.project([lngLat.lng, lngLat.lat]);
-    let offsetX = 0;
-    let offsetY = 0;
+    for (const entry of entries) {
+      const lngLat = entry.marker.getLngLat();
+      const base = map.project([lngLat.lng, lngLat.lat]);
+      let offsetX = 0;
+      let offsetY = 0;
 
-    const collides = (cx: number, cy: number) =>
-      placed.some((p) => Math.abs(p.x - cx) < minDx && Math.abs(p.y - cy) < minDy);
+      const collides = (cx: number, cy: number) =>
+        placed.some((p) => Math.abs(p.x - cx) < minDx && Math.abs(p.y - cy) < minDy);
 
-    if (collides(base.x, base.y)) {
-      const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
-        [0, -32],
-        [56, 0],
-        [0, 32],
-        [-56, 0],
-        [46, -30],
-        [-46, -30],
-        [46, 30],
-        [-46, 30],
-        [0, -64],
-        [0, 64],
-        [84, -20],
-        [-84, 20],
-      ];
+      if (collides(base.x, base.y)) {
+        const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
+          [0, -32],
+          [56, 0],
+          [0, 32],
+          [-56, 0],
+          [46, -30],
+          [-46, -30],
+          [46, 30],
+          [-46, 30],
+          [0, -64],
+          [0, 64],
+          [84, -20],
+          [-84, 20],
+        ];
 
-      for (const [dx, dy] of candidateOffsets) {
-        if (!collides(base.x + dx, base.y + dy)) {
-          offsetX = dx;
-          offsetY = dy;
-          break;
+        for (const [dx, dy] of candidateOffsets) {
+          if (!collides(base.x + dx, base.y + dy)) {
+            offsetX = dx;
+            offsetY = dy;
+            break;
+          }
         }
       }
-    }
 
-    entry.marker.setOffset([offsetX, offsetY]);
-    placed.push({ x: base.x + offsetX, y: base.y + offsetY });
+      entry.marker.setOffset([offsetX, offsetY]);
+      placed.push({ x: base.x + offsetX, y: base.y + offsetY });
+    }
+  } catch {
+    // Ignore transient projection failures during unmount.
   }
 }
 
 function fitMapToListings(
+  maplibregl: MapLibreModule,
   map: MapLibreMap,
   listings: readonly NearbySurplusListing[],
   fallbackCenter: GeoCoordinate,
@@ -243,7 +264,7 @@ function fitMapToListings(
     return;
   }
 
-  const bounds = new LngLatBounds();
+  const bounds = new maplibregl.LngLatBounds();
   for (const item of validPoints) {
     bounds.extend([item.longitude, item.latitude]);
   }
@@ -254,6 +275,138 @@ function fitMapToListings(
     duration,
     essential: true,
   });
+}
+
+function projectFallbackCoordinate(
+  latitude: number | null,
+  longitude: number | null,
+  index: number,
+): { x: number; y: number } {
+  if (latitude === null || longitude === null) {
+    return { x: 24 + (index % 3) * 26, y: 30 + Math.floor(index / 3) * 28 };
+  }
+  const normX = ((longitude - 106.55) / (107.7 - 106.55)) * 72 + 14;
+  const normY = ((latitude - -6.12) / (-6.96 - -6.12)) * 64 + 18;
+  return {
+    x: Math.max(12, Math.min(88, normX)),
+    y: Math.max(16, Math.min(82, normY)),
+  };
+}
+
+/**
+ * Interactive Warm-Utility fallback corridor map shown when WebGL or MapLibre workers
+ * are unavailable in the host browser/environment. Never breaks page hydration or controls.
+ */
+function CorridorPinFallback({
+  listings,
+  selectedListingId,
+  onSelectListing,
+  ariaLabel,
+  portionsUnit,
+}: {
+  listings: readonly NearbySurplusListing[];
+  selectedListingId: string | null;
+  onSelectListing: (listingId: string) => void;
+  ariaLabel: string;
+  portionsUnit: string;
+}) {
+  return (
+    <div
+      data-testid="rescue-map-fallback"
+      role="region"
+      aria-label={ariaLabel}
+      className="relative h-full min-h-[300px] w-full overflow-hidden bg-subtle"
+    >
+      <svg
+        className="h-full w-full"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <pattern id="prFallbackGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#E5E7EB" strokeWidth="0.4" />
+          </pattern>
+        </defs>
+        <rect width="100" height="100" fill="#F3F4F0" />
+        <rect width="100" height="100" fill="url(#prFallbackGrid)" />
+        <path
+          d="M 16 38 Q 42 30 60 44 T 84 74"
+          fill="none"
+          stroke="#0F5132"
+          strokeOpacity="0.25"
+          strokeWidth="0.6"
+          strokeDasharray="1.5 1.5"
+        />
+      </svg>
+
+      {listings.map((item, idx) => {
+        const pos = projectFallbackCoordinate(item.latitude, item.longitude, idx);
+        const isSelected = item.id === selectedListingId;
+        const color = URGENCY_HEX[item.visual_urgency];
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={isSelected}
+            aria-label={`${item.title}, ${item.quantity_portions} ${portionsUnit}`}
+            onClick={() => onSelectListing(item.id)}
+            style={{
+              left: `${pos.x}%`,
+              top: `${pos.y}%`,
+              backgroundColor: isSelected ? color : "#FFFFFF",
+              borderColor: color,
+              color: isSelected ? "#FFFFFF" : "#111827",
+            }}
+            className={cn(
+              "absolute flex min-h-[34px] -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold shadow-sm transition-transform",
+              isSelected ? "z-20 scale-110" : "z-10 hover:scale-105",
+            )}
+          >
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: isSelected ? "#FFFFFF" : color }}
+              aria-hidden="true"
+            />
+            <span>{item.quantity_portions}p</span>
+          </button>
+        );
+      })}
+
+      <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-[10px] text-ink-secondary">
+        <MapPin className="h-3 w-3 text-brand" strokeWidth={1.75} aria-hidden="true" />
+        <span>Jabodetabek · Bandung</span>
+      </div>
+    </div>
+  );
+}
+
+interface MapErrorBoundaryProps {
+  fallback: ReactNode;
+  children: ReactNode;
+}
+
+interface MapErrorBoundaryState {
+  hasError: boolean;
+}
+
+class MapErrorBoundary extends Component<MapErrorBoundaryProps, MapErrorBoundaryState> {
+  state: MapErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): MapErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(): void {
+    // Contained gracefully via interactive Warm-Utility corridor pin fallback.
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
 }
 
 export interface RescueMapProps {
@@ -269,7 +422,7 @@ export interface RescueMapProps {
   className?: string;
 }
 
-export function RescueMap({
+function RescueMapInner({
   listings,
   center,
   radiusKm,
@@ -284,12 +437,14 @@ export function RescueMap({
   const { locale, dict } = useI18n();
   const isPreview = mode === "preview";
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const maplibreRef = useRef<MapLibreModule | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<
     Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>
   >(new Map());
   const centerMarkerRef = useRef<Marker | null>(null);
   const fallbackAppliedRef = useRef(false);
+  const mapLoadedRef = useRef(false);
   const onSelectListingRef = useRef(onSelectListing);
   const listingsRef = useRef(listings);
   const centerRef = useRef(center);
@@ -297,6 +452,7 @@ export function RescueMap({
   const [isLocating, setIsLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [mapUnavailable, setMapUnavailable] = useState(false);
 
   useEffect(() => {
     onSelectListingRef.current = onSelectListing;
@@ -310,70 +466,168 @@ export function RescueMap({
     centerRef.current = center;
   }, [center]);
 
-  // Initialize MapLibre GL map once
+  // Lazily load maplibre-gl inside useEffect so route hydration never blocks on MapLibre or workers
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) {
       return;
     }
 
-    setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
-
-    const map = new MapLibreMap({
-      container,
-      style: OPENFREEMAP_POSITRON_STYLE,
-      center: [center.longitude, center.latitude],
-      zoom: isPreview ? 10.5 : getZoomForRadiusKm(radiusKm),
-      attributionControl: { compact: true },
-    });
-
-    map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
-
-    map.on("load", () => {
-      setMapReady(true);
-      if (isPreview) {
-        fitMapToListings(map, listingsRef.current, centerRef.current, 0);
-        applyMarkerAntiCollisionOffsets(map, markersRef.current);
-      } else {
-        ensureRadiusOverlay(map, centerRef.current, radiusKm);
-      }
-    });
-
-    if (!isPreview) {
-      map.on("styledata", () => {
-        ensureRadiusOverlay(map, centerRef.current, radiusKm);
-      });
-    } else {
-      map.on("zoomend", () => {
-        applyMarkerAntiCollisionOffsets(map, markersRef.current);
-      });
-      map.on("moveend", () => {
-        applyMarkerAntiCollisionOffsets(map, markersRef.current);
-      });
+    if (!hasWebGLSupport()) {
+      setMapUnavailable(true);
+      return;
     }
 
-    map.on("error", () => {
-      if (!fallbackAppliedRef.current) {
-        fallbackAppliedRef.current = true;
-        map.setStyle(CARTO_POSITRON_RASTER_STYLE);
-      }
-    });
-
-    mapRef.current = map;
-
+    let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(() => {
-        map.resize();
-        if (isPreview) {
-          applyMarkerAntiCollisionOffsets(map, markersRef.current);
-        }
-      });
-      resizeObserver.observe(container);
-    }
-
+    let styleFallbackTimer: number | null = null;
+    let unavailableTimer: number | null = null;
     const markerStore = markersRef.current;
+
+    const clearWatchdogs = () => {
+      if (styleFallbackTimer !== null) {
+        window.clearTimeout(styleFallbackTimer);
+        styleFallbackTimer = null;
+      }
+      if (unavailableTimer !== null) {
+        window.clearTimeout(unavailableTimer);
+        unavailableTimer = null;
+      }
+    };
+
+    void (async () => {
+      try {
+        const imported = await import("maplibre-gl");
+        const maplibregl = (
+          "Map" in imported ? imported : (imported as { default?: MapLibreModule }).default
+        ) as MapLibreModule | undefined;
+        if (cancelled || !containerRef.current) {
+          return;
+        }
+        if (!maplibregl || typeof maplibregl.Map !== "function") {
+          setMapUnavailable(true);
+          return;
+        }
+
+        // Safely configure worker URL with fallback to MapLibre's built-in worker resolution
+        try {
+          if (typeof maplibregl.setWorkerUrl === "function") {
+            const workerUrl = new URL(
+              "maplibre-gl/dist/maplibre-gl-worker.mjs",
+              import.meta.url,
+            ).toString();
+            if (workerUrl) {
+              maplibregl.setWorkerUrl(workerUrl);
+            }
+          }
+        } catch {
+          // Fall back cleanly to MapLibre's default worker handling.
+        }
+
+        const map = new maplibregl.Map({
+          container: containerRef.current,
+          style: OPENFREEMAP_POSITRON_STYLE,
+          center: [centerRef.current.longitude, centerRef.current.latitude],
+          zoom: isPreview ? 10.5 : getZoomForRadiusKm(radiusKm),
+          attributionControl: { compact: true },
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+
+        map.on("load", () => {
+          if (cancelled) return;
+          clearWatchdogs();
+          mapLoadedRef.current = true;
+          setMapReady(true);
+          if (isPreview) {
+            fitMapToListings(maplibregl, map, listingsRef.current, centerRef.current, 0);
+            applyMarkerAntiCollisionOffsets(map, markersRef.current);
+          } else {
+            ensureRadiusOverlay(map, centerRef.current, radiusKm);
+          }
+        });
+
+        if (!isPreview) {
+          map.on("styledata", () => {
+            if (!cancelled) {
+              ensureRadiusOverlay(map, centerRef.current, radiusKm);
+            }
+          });
+        } else {
+          map.on("zoomend", () => {
+            if (!cancelled) {
+              applyMarkerAntiCollisionOffsets(map, markersRef.current);
+            }
+          });
+          map.on("moveend", () => {
+            if (!cancelled) {
+              applyMarkerAntiCollisionOffsets(map, markersRef.current);
+            }
+          });
+        }
+
+        map.on("error", () => {
+          if (cancelled) return;
+          if (!fallbackAppliedRef.current) {
+            fallbackAppliedRef.current = true;
+            try {
+              map.setStyle(CARTO_POSITRON_RASTER_STYLE);
+            } catch {
+              setMapUnavailable(true);
+            }
+          } else if (!mapLoadedRef.current) {
+            setMapUnavailable(true);
+          }
+        });
+
+        maplibreRef.current = maplibregl;
+        mapRef.current = map;
+        // Trigger marker & camera effects now that the lazily loaded map instance exists
+        setMapReady(true);
+
+        // Watchdog timers: prevent blank cream canvas if vector tiles or worker stall silently
+        styleFallbackTimer = window.setTimeout(() => {
+          if (cancelled || mapLoadedRef.current || fallbackAppliedRef.current) {
+            return;
+          }
+          fallbackAppliedRef.current = true;
+          try {
+            map.setStyle(CARTO_POSITRON_RASTER_STYLE);
+          } catch {
+            setMapUnavailable(true);
+          }
+        }, 4500);
+
+        unavailableTimer = window.setTimeout(() => {
+          if (cancelled || mapLoadedRef.current) {
+            return;
+          }
+          setMapUnavailable(true);
+        }, 9500);
+
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(() => {
+            try {
+              map.resize();
+              if (isPreview) {
+                applyMarkerAntiCollisionOffsets(map, markersRef.current);
+              }
+            } catch {
+              // Ignore transient resize errors.
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
+      } catch {
+        if (!cancelled) {
+          setMapUnavailable(true);
+        }
+      }
+    })();
+
     return () => {
+      cancelled = true;
+      clearWatchdogs();
       resizeObserver?.disconnect();
       for (const entry of markerStore.values()) {
         entry.popup?.remove();
@@ -382,8 +636,9 @@ export function RescueMap({
       markerStore.clear();
       centerMarkerRef.current?.remove();
       centerMarkerRef.current = null;
-      map.remove();
+      mapRef.current?.remove();
       mapRef.current = null;
+      maplibreRef.current = null;
       setMapReady(false);
     };
     // Intentionally initialize map once on mount; dynamic updates handled by dedicated effects
@@ -396,7 +651,8 @@ export function RescueMap({
   // Full mode: update center marker, radius overlay, and smooth camera viewport when center or radius changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || isPreview) {
+    const maplibregl = maplibreRef.current;
+    if (!map || !maplibregl || isPreview) {
       return;
     }
 
@@ -406,7 +662,7 @@ export function RescueMap({
       const originEl = document.createElement("div");
       originEl.className = "h-3.5 w-3.5 rounded-full border-2 border-white bg-[#0F5132] shadow-sm";
       originEl.title = dict.rescue.searchOriginTitle;
-      centerMarkerRef.current = new Marker({ element: originEl })
+      centerMarkerRef.current = new maplibregl.Marker({ element: originEl })
         .setLngLat([centerLng, centerLat])
         .addTo(map);
     } else {
@@ -429,17 +685,19 @@ export function RescueMap({
   // Preview mode: auto-fit bounds cleanly whenever the corridor filter or visible listing set changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !isPreview) {
+    const maplibregl = maplibreRef.current;
+    if (!map || !maplibregl || !isPreview) {
       return;
     }
 
-    fitMapToListings(map, listings, { latitude: centerLat, longitude: centerLng }, 600);
-  }, [isPreview, fitBoundsKey, listings, centerLat, centerLng]);
+    fitMapToListings(maplibregl, map, listings, { latitude: centerLat, longitude: centerLng }, 600);
+  }, [isPreview, fitBoundsKey, listings, centerLat, centerLng, mapReady]);
 
   // Synchronize listing pins and popups
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) {
+    const maplibregl = maplibreRef.current;
+    if (!map || !maplibregl) {
       return;
     }
 
@@ -487,7 +745,7 @@ export function RescueMap({
 
       const popup = isPreview
         ? null
-        : new Popup({
+        : new maplibregl.Popup({
             offset: 18,
             maxWidth: "230px",
             closeButton: true,
@@ -500,7 +758,7 @@ export function RescueMap({
         onSelectListingRef.current(listing.id);
       });
 
-      const marker = new Marker({ element: button, anchor: "center" }).setLngLat([
+      const marker = new maplibregl.Marker({ element: button, anchor: "center" }).setLngLat([
         listing.longitude,
         listing.latitude,
       ]);
@@ -516,7 +774,7 @@ export function RescueMap({
     if (isPreview) {
       applyMarkerAntiCollisionOffsets(map, store);
     }
-  }, [listings, selectedListingId, locale, dict, isPreview]);
+  }, [listings, selectedListingId, locale, dict, isPreview, mapReady]);
 
   // Bidirectional sync: in full mode pan to selected listing and open its popup
   useEffect(() => {
@@ -540,7 +798,7 @@ export function RescueMap({
         entry.popup.remove();
       }
     }
-  }, [selectedListingId, isPreview]);
+  }, [selectedListingId, isPreview, mapReady]);
 
   function handleNearMe() {
     if (!onCenterChange) {
@@ -679,15 +937,25 @@ export function RescueMap({
         </div>
       ) : null}
 
-      {/* Unobstructed MapLibre Canvas */}
+      {/* Unobstructed MapLibre Canvas or Interactive Warm-Utility Fallback */}
       <div className="relative min-h-[300px] w-full min-w-0 max-w-full flex-1 overflow-hidden bg-subtle">
-        <div
-          ref={containerRef}
-          data-testid="rescue-map-region"
-          className="h-full w-full"
-          role="region"
-          aria-label={dict.rescue.interactiveMapAria}
-        />
+        {mapUnavailable ? (
+          <CorridorPinFallback
+            listings={listings}
+            selectedListingId={selectedListingId}
+            onSelectListing={onSelectListing}
+            ariaLabel={dict.rescue.interactiveMapAria}
+            portionsUnit={dict.common.portionsUnit}
+          />
+        ) : (
+          <div
+            ref={containerRef}
+            data-testid="rescue-map-region"
+            className="h-full w-full"
+            role="region"
+            aria-label={dict.rescue.interactiveMapAria}
+          />
+        )}
 
         {isPreview ? (
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 hidden items-center gap-2.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-[10px] text-ink-secondary sm:flex">
@@ -716,5 +984,35 @@ export function RescueMap({
         ) : null}
       </div>
     </div>
+  );
+}
+
+export function RescueMap(props: RescueMapProps) {
+  const { dict } = useI18n();
+
+  return (
+    <MapErrorBoundary
+      fallback={
+        <div
+          className={cn(
+            "flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden bg-surface",
+            props.mode === "preview"
+              ? "min-h-[320px]"
+              : "min-h-[420px] rounded-lg border border-border",
+            props.className,
+          )}
+        >
+          <CorridorPinFallback
+            listings={props.listings}
+            selectedListingId={props.selectedListingId}
+            onSelectListing={props.onSelectListing}
+            ariaLabel={dict.rescue.interactiveMapAria}
+            portionsUnit={dict.common.portionsUnit}
+          />
+        </div>
+      }
+    >
+      <RescueMapInner {...props} />
+    </MapErrorBoundary>
   );
 }

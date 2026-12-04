@@ -25,9 +25,14 @@ export function LiveCountdownBadge({
   className,
 }: LiveCountdownBadgeProps) {
   const { dict } = useI18n();
-  const [nowMs, setNowMs] = useState<number>(() =>
-    initialNowIso ? Date.parse(initialNowIso) : Date.now(),
-  );
+  // Defer live Date.now() to useEffect after mount so SSR and initial client hydration never mismatch.
+  const [nowMs, setNowMs] = useState<number | null>(() => {
+    if (!initialNowIso) {
+      return null;
+    }
+    const parsed = Date.parse(initialNowIso);
+    return Number.isNaN(parsed) ? null : parsed;
+  });
   const onExpireRef = useRef(onExpire);
   const expiredNotifiedRef = useRef(false);
 
@@ -54,6 +59,22 @@ export function LiveCountdownBadge({
     };
   }, [safeUntil]);
 
+  if (nowMs === null) {
+    return (
+      <Badge
+        variant="default"
+        className={cn(
+          "shrink-0 font-mono tabular-nums",
+          size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-[11px]",
+          className,
+        )}
+      >
+        <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="font-semibold">--:--:--</span>
+      </Badge>
+    );
+  }
+
   const nowDate = new Date(nowMs);
   const remainingMs = computeRemainingMs(safeUntil, nowDate);
   const urgency = resolveVisualUrgency(safeUntil, nowDate);
@@ -76,9 +97,7 @@ export function LiveCountdownBadge({
         <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       )}
       {showTierLabel ? <span>{dict.countdown[urgency]}</span> : null}
-      <span suppressHydrationWarning className="font-semibold">
-        {formatted}
-      </span>
+      <span className="font-semibold">{formatted}</span>
     </Badge>
   );
 }
