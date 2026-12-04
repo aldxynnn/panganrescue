@@ -23,9 +23,11 @@ export type VisualUrgency = "ok" | "urgent" | "critical" | "expired";
 
 export type SafetyChecklist = {
   packaging_intact: boolean;
+  no_spoilage_odor: boolean;
   temperature_verified: boolean;
-  allergen_labeled: boolean;
+  allergen_labeled?: boolean;
   notes?: string;
+  cancel_reason?: string;
 };
 
 export type ProfileRow = {
@@ -194,19 +196,57 @@ export type Database = {
         Row: SurplusListingRow;
         Insert: SurplusListingInsert;
         Update: SurplusListingUpdate;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "surplus_listings_donor_id_fkey";
+            columns: ["donor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       claims: {
         Row: ClaimRow;
         Insert: ClaimInsert;
         Update: ClaimUpdate;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "claims_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "surplus_listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "claims_recipient_id_fkey";
+            columns: ["recipient_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "claims_courier_id_fkey";
+            columns: ["courier_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       impact_events: {
         Row: ImpactEventRow;
         Insert: ImpactEventInsert;
         Update: ImpactEventUpdate;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "impact_events_claim_id_fkey";
+            columns: ["claim_id"];
+            isOneToOne: true;
+            referencedRelation: "claims";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -217,6 +257,35 @@ export type Database = {
         Args: {
           p_listing_id: string;
           p_portions: number;
+        };
+        Returns: ClaimRow;
+      };
+      assign_courier_to_claim: {
+        Args: {
+          p_claim_id: string;
+        };
+        Returns: ClaimRow;
+      };
+      confirm_claim_pickup: {
+        Args: {
+          p_claim_id: string;
+          p_handover_code: string;
+          p_safety_checklist: SafetyChecklist;
+          p_photo_url?: string | null;
+        };
+        Returns: ClaimRow;
+      };
+      confirm_claim_delivery: {
+        Args: {
+          p_claim_id: string;
+          p_photo_url?: string | null;
+        };
+        Returns: ClaimRow;
+      };
+      cancel_claim: {
+        Args: {
+          p_claim_id: string;
+          p_reason?: string | null;
         };
         Returns: ClaimRow;
       };

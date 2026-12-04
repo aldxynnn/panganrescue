@@ -1,6 +1,68 @@
 import { NextResponse } from "next/server";
-import { requireApiRole } from "@/lib/auth/api-guard";
+import { requireApiRole, requireApiUser } from "@/lib/auth/api-guard";
+import { claimsQuerySchema } from "@/lib/validators/claim";
 import { claimListingSchema } from "@/lib/validators/listing";
+import { createClaim, listClaims } from "@/services/claims";
+import { ServiceError } from "@/services/listings";
+
+function apiError(
+  status: number,
+  code: string,
+  message: string,
+  issues?: Record<string, string[] | undefined>,
+) {
+  return NextResponse.json(
+    {
+      error: {
+        code,
+        message,
+        ...(issues ? { issues } : {}),
+      },
+    },
+    { status },
+  );
+}
+
+export async function GET(request: Request) {
+  const auth = await requireApiUser();
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  if (!auth.profile) {
+    return apiError(403, "FORBIDDEN", "User profile is required to access claims.");
+  }
+
+  const { searchParams } = new URL(request.url);
+  const rawQuery: Record<string, string> = {};
+  searchParams.forEach((value, key) => {
+    rawQuery[key] = value;
+  });
+
+  const parsedQuery = claimsQuerySchema.safeParse(rawQuery);
+  if (!parsedQuery.success) {
+    return apiError(
+      400,
+      "VALIDATION_ERROR",
+      "Invalid claims query parameters.",
+      parsedQuery.error.flatten().fieldErrors,
+    );
+  }
+
+  try {
+    const claims = await listClaims(
+      auth.supabase,
+      { id: auth.user.id, role: auth.profile.role },
+      parsedQuery.data,
+    );
+    return NextResponse.json({ claims });
+  } catch (error) {
+    if (error instanceof ServiceError) {
+      return apiError(error.status, error.code, error.message);
+    }
+    return apiError(500, "INTERNAL_ERROR", "Unable to fetch claims.");
+  }
+}
 
 export async function POST(request: Request) {
   const auth = await requireApiRole(["recipient", "admin"]);
@@ -12,48 +74,26 @@ export async function POST(request: Request) {
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_JSON",
-          message: "Request body must be valid JSON.",
-        },
-      },
-      { status: 400 },
-    );
+    return apiError(400, "INVALID_JSON", "Request body must be valid JSON.");
   }
 
   const parsed = claimListingSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Invalid claim request payload.",
-          issues: parsed.error.flatten().fieldErrors,
-        },
-      },
-      { status: 400 },
+    return apiError(
+      400,
+      "VALIDATION_ERROR",
+      "Invalid claim request payload.",
+      parsed.error.flatten().fieldErrors,
     );
   }
 
-  const { data, error } = await auth.supabase.rpc("claim_surplus_listing", {
-    p_listing_id: parsed.data.listingId,
-    p_portions: parsed.data.portions,
-  });
-
-  if (error) {
-    const status = error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 409;
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code ?? "CLAIM_FAILED",
-          message: error.message,
-        },
-      },
-      { status },
-    );
+  try {
+    const claim = await createClaim(auth.supabase, parsed.data);
+    return NextResponse.json({ claim }, { status: 201 });
+  } catch (error) {
+    if (error instanceof ServiceError) {
+      return apiError(error.status, error.code, error.message);
+    }
+    return apiError(500, "CLAIM_FAILED", "Unable to claim surplus listing.");
   }
-
-  return NextResponse.json({ claim: data }, { status: 201 });
 }

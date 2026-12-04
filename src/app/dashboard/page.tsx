@@ -1,12 +1,29 @@
-import { Clock, MapPin, Package } from "lucide-react";
+import { ArrowRight, MapPin, Package, PlusCircle, Truck } from "lucide-react";
+import Link from "next/link";
+import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import { ActionableEmptyState } from "@/components/features/states/async-states";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePageUser } from "@/lib/auth/page-guard";
-import { formatCountdown, resolveExpiryStatus, resolveVisualUrgency } from "@/lib/domain/expiry";
+import { resolveExpiryStatus } from "@/lib/domain/expiry";
 import { summarizeImpactEvents } from "@/lib/domain/impact";
+import type { UserRole } from "@/types/database";
 
 export const dynamic = "force-dynamic";
+
+function getRolePrimaryCta(role: UserRole | undefined): {
+  href: string;
+  label: string;
+  kind: "donor" | "courier" | "recipient";
+} {
+  if (role === "donor") {
+    return { href: "/dashboard/listings/new", label: "Post Surplus Listing", kind: "donor" };
+  }
+  if (role === "courier") {
+    return { href: "/dashboard/deliveries", label: "Open Delivery Queue", kind: "courier" };
+  }
+  return { href: "/dashboard/rescue", label: "Browse Live Rescue Feed", kind: "recipient" };
+}
 
 export default async function DashboardPage() {
   const { profile, supabase } = await requirePageUser("/login");
@@ -25,9 +42,11 @@ export default async function DashboardPage() {
 
   const impact = summarizeImpactEvents(impactEvents ?? []);
   const now = new Date();
+  const nowIso = now.toISOString();
   const activeListings = (listings ?? []).filter(
     (item) => resolveExpiryStatus(item.status, item.safe_until, now) !== "expired",
   );
+  const primaryCta = getRolePrimaryCta(profile?.role);
 
   return (
     <div className="space-y-6">
@@ -40,6 +59,18 @@ export default async function DashboardPage() {
             Operations Overview
           </h1>
         </div>
+        <Button asChild>
+          <Link href={primaryCta.href}>
+            {primaryCta.kind === "donor" ? (
+              <PlusCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            ) : primaryCta.kind === "courier" ? (
+              <Truck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            {primaryCta.label}
+          </Link>
+        </Button>
       </div>
 
       {/* Telemetry Cards */}
@@ -80,60 +111,61 @@ export default async function DashboardPage() {
 
       {/* Active Rescue Queue */}
       <Card>
-        <CardHeader className="border-b border-border pb-4">
-          <CardTitle>Urgent & Available Surplus Queue</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
+          <CardTitle>Urgent &amp; Available Surplus Queue</CardTitle>
+          <Link
+            href="/dashboard/rescue"
+            className="text-xs font-semibold text-brand hover:underline"
+          >
+            View Live Rescue Feed
+          </Link>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
           {activeListings.length === 0 ? (
             <ActionableEmptyState
               title="No active surplus listings right now"
               description="Active donor surplus items within their safe consumption window will appear here in real time."
-              actionLabel="Return to Public Feed"
-              actionHref="/"
+              actionLabel={profile?.role === "donor" ? "Post First Listing" : "Open Live Feed"}
+              actionHref={
+                profile?.role === "donor" ? "/dashboard/listings/new" : "/dashboard/rescue"
+              }
             />
           ) : (
             <div className="divide-y divide-border">
-              {activeListings.map((item) => {
-                const remainingMs = Date.parse(item.safe_until) - now.getTime();
-                const urgency = resolveVisualUrgency(item.safe_until, now);
-                return (
-                  <div
-                    key={item.id}
-                    className="flex flex-col justify-between gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-ink-primary">{item.title}</p>
-                        <Badge variant={urgency} className="font-mono text-[11px] uppercase">
-                          {urgency}
-                        </Badge>
-                      </div>
-                      <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
-                        <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        {item.pickup_address}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4 font-mono text-xs text-ink-primary">
-                      <span className="inline-flex items-center gap-1">
-                        <Package
-                          className="h-3.5 w-3.5 text-ink-secondary"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        {item.quantity_portions} porsi ({Number(item.weight_kg).toFixed(1)} kg)
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-semibold">
-                        <Clock
-                          className="h-3.5 w-3.5 text-ink-secondary"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        {formatCountdown(remainingMs)}
+              {activeListings.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col justify-between gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-ink-primary">{item.title}</p>
+                      <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-secondary">
+                        {item.storage_type}
                       </span>
                     </div>
+                    <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                      <MapPin
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      {item.pickup_address}
+                    </p>
                   </div>
-                );
-              })}
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-ink-primary">
+                    <span className="inline-flex items-center gap-1">
+                      <Package
+                        className="h-3.5 w-3.5 text-ink-secondary"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      {item.quantity_portions} portions ({Number(item.weight_kg).toFixed(1)} kg)
+                    </span>
+                    <LiveCountdownBadge safeUntil={item.safe_until} initialNowIso={nowIso} />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>

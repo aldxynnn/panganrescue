@@ -1,12 +1,15 @@
 "use client";
 
 import {
-  Activity,
   ClipboardCheck,
   LayoutDashboard,
   LogOut,
   MapPin,
+  Package,
+  PlusCircle,
   ShieldCheck,
+  Truck,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,14 +18,109 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import type { ProfileRow } from "@/types/database";
+import type { ProfileRow, UserRole } from "@/types/database";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard?view=rescue", label: "Live Rescue", icon: MapPin },
-  { href: "/dashboard?view=claims", label: "Claims", icon: ClipboardCheck },
-  { href: "/dashboard?view=impact", label: "Impact", icon: Activity },
-] as const;
+interface NavItem {
+  href: string;
+  label: string;
+  mobileLabel: string;
+  icon: LucideIcon;
+  exact?: boolean;
+}
+
+function getNavItemsForRole(role: UserRole | undefined): {
+  sidebar: NavItem[];
+  mobile: NavItem[];
+} {
+  switch (role) {
+    case "donor": {
+      const items: NavItem[] = [
+        {
+          href: "/dashboard",
+          label: "Overview",
+          mobileLabel: "Overview",
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        {
+          href: "/dashboard/listings",
+          label: "My Listings",
+          mobileLabel: "Listings",
+          icon: Package,
+          exact: true,
+        },
+        {
+          href: "/dashboard/listings/new",
+          label: "Post Surplus",
+          mobileLabel: "Post",
+          icon: PlusCircle,
+          exact: true,
+        },
+        { href: "/dashboard/rescue", label: "Live Feed", mobileLabel: "Feed", icon: MapPin },
+      ];
+      return { sidebar: items, mobile: items };
+    }
+    case "courier": {
+      const items: NavItem[] = [
+        {
+          href: "/dashboard",
+          label: "Overview",
+          mobileLabel: "Overview",
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        { href: "/dashboard/deliveries", label: "Deliveries", mobileLabel: "Deliver", icon: Truck },
+        { href: "/dashboard/rescue", label: "Live Feed", mobileLabel: "Feed", icon: MapPin },
+        { href: "/dashboard/claims", label: "Claims", mobileLabel: "Claims", icon: ClipboardCheck },
+      ];
+      return { sidebar: items, mobile: items };
+    }
+    case "admin": {
+      const sidebar: NavItem[] = [
+        {
+          href: "/dashboard",
+          label: "Overview",
+          mobileLabel: "Overview",
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        { href: "/dashboard/rescue", label: "Live Rescue", mobileLabel: "Rescue", icon: MapPin },
+        { href: "/dashboard/listings", label: "Listings", mobileLabel: "Listings", icon: Package },
+        { href: "/dashboard/claims", label: "Claims", mobileLabel: "Claims", icon: ClipboardCheck },
+        { href: "/dashboard/deliveries", label: "Deliveries", mobileLabel: "Deliver", icon: Truck },
+      ];
+      const mobile: NavItem[] = [sidebar[0]!, sidebar[1]!, sidebar[2]!, sidebar[4]!];
+      return { sidebar, mobile };
+    }
+    case "recipient":
+    default: {
+      const items: NavItem[] = [
+        {
+          href: "/dashboard",
+          label: "Overview",
+          mobileLabel: "Overview",
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        { href: "/dashboard/rescue", label: "Live Rescue", mobileLabel: "Rescue", icon: MapPin },
+        {
+          href: "/dashboard/claims",
+          label: "My Claims",
+          mobileLabel: "Claims",
+          icon: ClipboardCheck,
+        },
+      ];
+      return { sidebar: items, mobile: items };
+    }
+  }
+}
+
+function isRouteActive(pathname: string, item: NavItem): boolean {
+  if (item.exact) {
+    return pathname === item.href;
+  }
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
 
 interface DashboardShellProps {
   profile: ProfileRow | null;
@@ -33,6 +131,7 @@ interface DashboardShellProps {
 export function DashboardShell({ profile, email, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { sidebar, mobile } = getNavItemsForRole(profile?.role);
 
   async function handleSignOut() {
     const supabase = createBrowserSupabaseClient();
@@ -46,10 +145,12 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
       {/* Desktop Slim Sidebar (240px) */}
       <aside className="hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand font-mono text-xs font-bold text-white">
-            PR
-          </span>
-          <span className="text-sm font-bold tracking-tight text-ink-primary">PanganRescue</span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand font-mono text-xs font-bold text-white">
+              PR
+            </span>
+            <span className="text-sm font-bold tracking-tight text-ink-primary">PanganRescue</span>
+          </Link>
         </div>
 
         <div className="border-b border-border p-4">
@@ -67,12 +168,12 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
         </div>
 
         <nav className="flex-1 space-y-1 p-3" aria-label="Dashboard navigation">
-          {NAV_ITEMS.map((item) => {
+          {sidebar.map((item) => {
             const Icon = item.icon;
-            const active = item.href === "/dashboard" && pathname === "/dashboard";
+            const active = isRouteActive(pathname, item);
             return (
               <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
                 className={cn(
                   "flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
@@ -81,7 +182,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
                     : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                 )}
               >
-                <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 {item.label}
               </Link>
             );
@@ -112,7 +213,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
           </div>
           <div className="hidden items-center gap-2 text-xs text-ink-secondary lg:flex">
             <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-            <span>Operational Console — Strict RLS & Expiry Enforcement Active</span>
+            <span>Operational Console — Strict RLS &amp; Expiry Enforcement Active</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden font-mono text-xs text-ink-secondary sm:inline-block">
@@ -136,15 +237,18 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
 
       {/* Mobile Fixed Bottom Navigation (Max 4 items, >=44px touch targets) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-surface lg:hidden"
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-surface lg:hidden",
+          mobile.length === 3 ? "grid-cols-3" : "grid-cols-4",
+        )}
         aria-label="Mobile dashboard navigation"
       >
-        {NAV_ITEMS.map((item) => {
+        {mobile.map((item) => {
           const Icon = item.icon;
-          const active = item.href === "/dashboard" && pathname === "/dashboard";
+          const active = isRouteActive(pathname, item);
           return (
             <Link
-              key={item.label}
+              key={item.href}
               href={item.href}
               className={cn(
                 "flex min-h-[52px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium",
@@ -152,7 +256,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               )}
             >
               <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{item.label}</span>
+              <span>{item.mobileLabel}</span>
             </Link>
           );
         })}
