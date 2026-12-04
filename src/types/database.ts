@@ -183,6 +183,69 @@ export type ImpactEventUpdate = {
   recorded_at?: string;
 };
 
+export type NearbySurplusListingRow = {
+  id: string;
+  donor_id: string;
+  title: string;
+  food_category: string;
+  storage_type: StorageType;
+  quantity_portions: number;
+  weight_kg: number;
+  safe_until: string;
+  status: ListingStatus;
+  pickup_address: string;
+  image_url: string | null;
+  safety_notes: string | null;
+  created_at: string;
+  updated_at: string;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+};
+
+export type PublicImpactTotals = {
+  total_weight_kg: number;
+  total_portions: number;
+  total_co2_saved_kg: number;
+  total_rescues: number;
+  active_urgent_count: number;
+};
+
+export type DailyImpactTrendPoint = {
+  date: string;
+  weight_kg: number;
+  portions: number;
+  co2_saved_kg: number;
+  rescues: number;
+};
+
+export type CategoryImpactBreakdown = {
+  food_category: string;
+  weight_kg: number;
+  portions: number;
+  co2_saved_kg: number;
+  rescues: number;
+};
+
+export type RecentVerifiedRescue = {
+  id: string;
+  organization_name: string;
+  organization_type: OrganizationType;
+  area: string;
+  food_category: string;
+  portions: number;
+  weight_kg: number;
+  co2_saved_kg: number;
+  delivered_at: string;
+};
+
+export type PublicImpactSummary = {
+  totals: PublicImpactTotals;
+  daily_trend: DailyImpactTrendPoint[];
+  category_breakdown: CategoryImpactBreakdown[];
+  recent_rescues: RecentVerifiedRescue[];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -288,6 +351,20 @@ export type Database = {
           p_reason?: string | null;
         };
         Returns: ClaimRow;
+      };
+      find_nearby_surplus_listings: {
+        Args: {
+          p_lat: number;
+          p_lng: number;
+          p_radius_km?: number;
+          p_storage_type?: string | null;
+          p_food_category?: string | null;
+        };
+        Returns: NearbySurplusListingRow[];
+      };
+      get_public_impact_summary: {
+        Args: Record<PropertyKey, never>;
+        Returns: PublicImpactSummary;
       };
     };
     Enums: {

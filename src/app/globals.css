@@ -50,3 +50,42 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes pr-critical-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
+  }
+}
+
+.pr-pin-critical {
+  animation: pr-critical-pulse 2s ease-in-out infinite;
+}
+
+.maplibregl-popup-content {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0.75rem 0.875rem;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.08);
+  font-family:
+    var(--font-jakarta),
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+.maplibregl-popup-close-button {
+  color: var(--text-secondary);
+  font-size: 1rem;
+  padding: 0.25rem 0.45rem;
+}
+
+.maplibregl-ctrl-group {
+  border: 1px solid var(--border-default) !important;
+  box-shadow: none !important;
+}

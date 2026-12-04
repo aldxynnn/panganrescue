@@ -1,84 +1,135 @@
 import {
   ArrowRight,
+  BarChart3,
   CheckCircle2,
-  Clock3,
+  MapPin,
+  QrCode,
   ShieldCheck,
-  Truck,
   UtensilsCrossed,
 } from "lucide-react";
 import Link from "next/link";
 import { LiveRescuePreview } from "@/components/features/landing/live-rescue-preview";
+import { PublicHeader } from "@/components/features/layout/public-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DEFAULT_SEARCH_COORDINATES, formatImpactMetric } from "@/lib/domain/matching";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchPublicImpactSummary } from "@/services/impact";
+import {
+  findNearbySurplusListings,
+  getDemoNearbySurplusListings,
+  type NearbySurplusListing,
+} from "@/services/matching";
 
-const TELEMETRY_SUMMARY = [
-  { label: "Portions Rescued", value: "14,820", unit: "porsi" },
-  { label: "Surplus Diverted", value: "5,928.4", unit: "kg" },
-  { label: "Emissions Avoided", value: "14,821.0", unit: "kg CO2e" },
-  { label: "Verified Field Nodes", value: "38", unit: "JKT · TNG · BDG" },
-] as const;
+export const dynamic = "force-dynamic";
 
-const OPERATIONAL_WORKFLOW = [
+const OPERATIONAL_FLOW = [
   {
-    role: "Donor Kitchens",
+    step: "01",
+    title: "Post Surplus",
     detail:
-      "Hotels, heritage bakeries, and supermarkets publish surplus with storage type and hard safe-until cutoff.",
+      "Verified hotels, bakeries, and supermarkets publish portions, storage tier, GPS pin, and hard safe-until cutoff.",
     icon: UtensilsCrossed,
   },
   {
-    role: "Street Outreach & Recipients",
+    step: "02",
+    title: "Atomic Claim",
     detail:
-      "Verified orphanages, food banks, and night outreach teams atomically lock portions via PostgreSQL row locks.",
+      "Street-outreach teams, orphanages, and food banks claim via PostgreSQL row locks so two teams never double-claim.",
     icon: CheckCircle2,
   },
   {
-    role: "Volunteer Couriers",
+    step: "03",
+    title: "QR & Safety Handover",
     detail:
-      "Riders complete the mandatory Food Safety Checklist and verify pickup and dropoff using handover codes.",
-    icon: Truck,
-  },
-  {
-    role: "Enforced Expiry Lock",
-    detail:
-      "Listings <= 2h escalate to urgent priority; <= 0s hard-lock automatically to protect recipient food safety.",
-    icon: Clock3,
+      "Volunteer couriers pass the 3-point Food Safety Checklist and verify pickup/dropoff with QR handover codes.",
+    icon: QrCode,
   },
 ] as const;
 
-export default function HomePage() {
+async function loadLandingData(): Promise<{
+  listings: NearbySurplusListing[];
+  listingsSource: "supabase" | "demo";
+  isAuthenticated: boolean;
+}> {
+  const wideQuery = {
+    lat: DEFAULT_SEARCH_COORDINATES.latitude,
+    lng: DEFAULT_SEARCH_COORDINATES.longitude,
+    radiusKm: 100,
+  };
+
+  if (!isSupabaseConfigured()) {
+    return {
+      listings: getDemoNearbySurplusListings(wideQuery),
+      listingsSource: "demo",
+      isAuthenticated: false,
+    };
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const [{ data: userResult }, liveListings] = await Promise.all([
+      supabase.auth.getUser(),
+      findNearbySurplusListings(supabase, wideQuery),
+    ]);
+
+    if (liveListings.length === 0) {
+      return {
+        listings: getDemoNearbySurplusListings(wideQuery),
+        listingsSource: "demo",
+        isAuthenticated: Boolean(userResult.user),
+      };
+    }
+
+    return {
+      listings: liveListings,
+      listingsSource: "supabase",
+      isAuthenticated: Boolean(userResult.user),
+    };
+  } catch {
+    return {
+      listings: getDemoNearbySurplusListings(wideQuery),
+      listingsSource: "demo",
+      isAuthenticated: false,
+    };
+  }
+}
+
+export default async function HomePage() {
+  const [impactResult, landingData] = await Promise.all([
+    fetchPublicImpactSummary(),
+    loadLandingData(),
+  ]);
+
+  const { totals } = impactResult.summary;
+  const telemetryCards = [
+    {
+      label: "Portions Delivered",
+      value: formatImpactMetric(totals.total_portions, "portions"),
+      unit: "porsi",
+    },
+    {
+      label: "Surplus Weight Rescued",
+      value: formatImpactMetric(totals.total_weight_kg, "weight"),
+      unit: "kg",
+    },
+    {
+      label: "CO₂e Emissions Avoided",
+      value: formatImpactMetric(totals.total_co2_saved_kg, "co2"),
+      unit: "kg CO2e",
+    },
+    {
+      label: "Completed Rescues",
+      value: formatImpactMetric(totals.total_rescues, "count"),
+      unit: `${totals.active_urgent_count} urgent active`,
+    },
+  ] as const;
+
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
-      {/* Operational Top Header */}
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand font-mono text-sm font-bold text-white">
-              PR
-            </span>
-            <div>
-              <span className="text-base font-bold tracking-tight text-ink-primary">
-                PanganRescue
-              </span>
-              <span className="ml-2 hidden rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-secondary sm:inline-block">
-                ID-CORRIDOR
-              </span>
-            </div>
-          </Link>
-
-          <nav className="flex items-center gap-2" aria-label="Primary actions">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/login">Sign In</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link href="/register">
-                Join Dispatch
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <PublicHeader activePath="/" isAuthenticated={landingData.isAuthenticated} />
 
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         {/* Editorial Hero + Live Impact Telemetry */}
@@ -101,22 +152,29 @@ export default function HomePage() {
 
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg">
-                <Link href="/register">Register Organization or Courier</Link>
+                <Link href="/rescue">
+                  <MapPin className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  Open Live Rescue Map
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href="/dashboard">Open Operations Console</Link>
+                <Link href="/impact">
+                  <BarChart3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  Live Impact Ledger
+                </Link>
               </Button>
             </div>
           </div>
 
-          {/* Live Impact Telemetry Strip */}
+          {/* Live / Seeded Impact Telemetry Strip */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {TELEMETRY_SUMMARY.map((item) => (
+            {telemetryCards.map((item) => (
               <Card key={item.label}>
                 <CardContent className="p-4 sm:p-5">
                   <p className="text-xs font-medium text-ink-secondary">{item.label}</p>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
+                  <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                    <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-3xl">
                       {item.value}
                     </span>
                     <span className="font-mono text-xs text-ink-secondary">{item.unit}</span>
@@ -127,28 +185,30 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Interactive Split-Screen Rescue Map & Live Queue Preview */}
+        {/* Interactive Corridor Map & Live Queue Preview */}
         <section aria-label="Interactive rescue dispatch preview">
-          <LiveRescuePreview />
+          <LiveRescuePreview listings={landingData.listings} source={landingData.listingsSource} />
         </section>
 
-        {/* Operational Chain of Custody */}
-        <section
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          aria-label="Operational roles"
-        >
-          {OPERATIONAL_WORKFLOW.map((step) => {
-            const Icon = step.icon;
+        {/* Concise 3-Step Operational Flow */}
+        <section className="grid gap-3 md:grid-cols-3" aria-label="Operational workflow">
+          {OPERATIONAL_FLOW.map((item) => {
+            const Icon = item.icon;
             return (
-              <Card key={step.role}>
+              <Card key={item.step}>
                 <CardContent className="p-5">
-                  <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-md border border-border bg-subtle text-brand">
-                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-subtle text-brand">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </div>
+                    <span className="font-mono text-xs font-semibold text-ink-secondary">
+                      STEP {item.step}
+                    </span>
                   </div>
                   <h2 className="text-sm font-semibold tracking-tight text-ink-primary">
-                    {step.role}
+                    {item.title}
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{step.detail}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{item.detail}</p>
                 </CardContent>
               </Card>
             );

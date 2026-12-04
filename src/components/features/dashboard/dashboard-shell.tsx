@@ -88,8 +88,14 @@ function getNavItemsForRole(role: UserRole | undefined): {
         { href: "/dashboard/listings", label: "Listings", mobileLabel: "Listings", icon: Package },
         { href: "/dashboard/claims", label: "Claims", mobileLabel: "Claims", icon: ClipboardCheck },
         { href: "/dashboard/deliveries", label: "Deliveries", mobileLabel: "Deliver", icon: Truck },
+        {
+          href: "/dashboard/admin",
+          label: "Verification",
+          mobileLabel: "Verify",
+          icon: ShieldCheck,
+        },
       ];
-      const mobile: NavItem[] = [sidebar[0]!, sidebar[1]!, sidebar[2]!, sidebar[4]!];
+      const mobile: NavItem[] = [sidebar[0]!, sidebar[1]!, sidebar[4]!, sidebar[5]!];
       return { sidebar, mobile };
     }
     case "recipient":
