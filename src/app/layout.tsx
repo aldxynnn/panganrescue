@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/app-providers";
+import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -44,11 +45,13 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const initialLocale = await getServerLocale();
+
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}>
-      <body className="min-h-screen bg-canvas font-sans text-ink-primary antialiased">
-        <AppProviders>{children}</AppProviders>
+    <html lang={initialLocale} className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}>
+      <body className="min-h-screen overflow-x-clip bg-canvas font-sans text-ink-primary antialiased">
+        <AppProviders initialLocale={initialLocale}>{children}</AppProviders>
       </body>
     </html>
   );

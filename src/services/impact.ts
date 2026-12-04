@@ -1,4 +1,5 @@
 import { buildDemoPublicImpactSummary } from "@/lib/domain/demo-data";
+import { URGENT_WINDOW_MS } from "@/lib/domain/expiry";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type {
@@ -121,7 +122,20 @@ export async function fetchPublicImpactSummary(): Promise<PublicImpactResult> {
 
   try {
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase.rpc("get_public_impact_summary", {});
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const urgentCutoffIso = new Date(now.getTime() + URGENT_WINDOW_MS).toISOString();
+
+    const [{ data, error }, urgentCountResult] = await Promise.all([
+      supabase.rpc("get_public_impact_summary", {}),
+      supabase
+        .from("surplus_listings")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["available", "urgent"])
+        .gt("safe_until", nowIso)
+        .lte("safe_until", urgentCutoffIso),
+    ]);
+
     if (error || !data) {
       return {
         summary: buildDemoPublicImpactSummary(),
@@ -129,8 +143,13 @@ export async function fetchPublicImpactSummary(): Promise<PublicImpactResult> {
       };
     }
 
+    const summary = normalizeImpactSummary(data);
+    if (!urgentCountResult.error && typeof urgentCountResult.count === "number") {
+      summary.totals.active_urgent_count = urgentCountResult.count;
+    }
+
     return {
-      summary: normalizeImpactSummary(data),
+      summary,
       source: "supabase",
     };
   } catch {

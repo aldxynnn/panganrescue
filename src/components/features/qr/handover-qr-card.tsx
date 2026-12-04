@@ -4,6 +4,7 @@ import { Check, Copy, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 
 interface HandoverQrCardProps {
   handoverCode: string;
@@ -18,6 +19,7 @@ export function HandoverQrCard({
   portions,
   recipientLabel,
 }: HandoverQrCardProps) {
+  const { dict } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -35,7 +37,8 @@ export function HandoverQrCard({
       <div className="rounded-lg border border-border bg-subtle p-4">
         <p className="text-sm font-semibold text-ink-primary">{listingTitle}</p>
         <p className="mt-1 font-mono text-xs text-ink-secondary">
-          {portions} portions{recipientLabel ? ` • ${recipientLabel}` : ""}
+          {portions} {dict.common.portionsUnit}
+          {recipientLabel ? ` • ${recipientLabel}` : ""}
         </p>
       </div>
 
@@ -53,21 +56,19 @@ export function HandoverQrCard({
             {handoverCode}
           </span>
         </div>
-        <p className="mt-1 text-center text-xs text-ink-secondary">
-          Show this QR or 6-character code to the courier at pickup.
-        </p>
+        <p className="mt-1 text-center text-xs text-ink-secondary">{dict.qr.showToCourier}</p>
       </div>
 
       <Button type="button" variant="outline" className="w-full" onClick={handleCopy}>
         {copied ? (
           <>
             <Check className="h-4 w-4 text-status-ok" strokeWidth={1.75} aria-hidden="true" />
-            Copied Handover Code
+            {dict.qr.copiedCode}
           </>
         ) : (
           <>
             <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Copy Code ({handoverCode})
+            {interpolateMessage(dict.qr.copyCodeTemplate, { code: handoverCode })}
           </>
         )}
       </Button>

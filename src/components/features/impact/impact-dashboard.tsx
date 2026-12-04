@@ -36,42 +36,33 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRealtimeListings } from "@/hooks/use-realtime-listings";
 import { formatImpactMetric } from "@/lib/domain/matching";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { Dictionary, Locale } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
-import { FOOD_CATEGORY_LABELS, type FoodCategory } from "@/lib/validators/listing";
+import type { FoodCategory } from "@/lib/validators/listing";
 import type { ImpactDataSource } from "@/services/impact";
-import type { OrganizationType, PublicImpactSummary } from "@/types/database";
+import type { PublicImpactSummary } from "@/types/database";
 
-const ORG_TYPE_LABELS: Readonly<Record<OrganizationType, string>> = {
-  street_outreach: "Street Outreach",
-  orphanage: "Orphanage",
-  food_bank: "Food Bank",
-  hotel: "Hotel",
-  bakery: "Bakery",
-  restaurant: "Restaurant",
-  supermarket: "Supermarket",
-  individual: "Community Partner",
-};
+const CATEGORY_COLORS = ["#0F5132", "#15803D", "#C2410C", "#D97706", "#34785C", "#6B7280"] as const;
 
-const CATEGORY_COLORS = ["#0F5132", "#15803D", "#D97706", "#34785C", "#B45309", "#6B7280"] as const;
-
-function formatShortDate(isoDate: string): string {
+function formatShortDate(isoDate: string, locale: Locale): string {
   const parsed = Date.parse(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(parsed)) {
     return isoDate;
   }
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(parsed));
 }
 
-function formatDeliveredRelative(isoTimestamp: string): string {
+function formatDeliveredRelative(isoTimestamp: string, locale: Locale, fallback: string): string {
   const ms = Date.parse(isoTimestamp);
   if (Number.isNaN(ms)) {
-    return "Recently";
+    return fallback;
   }
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -93,9 +84,13 @@ interface TrendTooltipPayloadItem {
 function TrendTooltip({
   active,
   payload,
+  locale,
+  dict,
 }: {
   active?: boolean;
   payload?: readonly TrendTooltipPayloadItem[];
+  locale: Locale;
+  dict: Dictionary;
 }) {
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -107,11 +102,17 @@ function TrendTooltip({
 
   return (
     <div className="rounded-lg border border-border bg-surface p-3 text-xs shadow-sm">
-      <p className="font-semibold text-ink-primary">{formatShortDate(row.date)}</p>
+      <p className="font-semibold text-ink-primary">{formatShortDate(row.date, locale)}</p>
       <div className="mt-1.5 space-y-1 font-mono tabular-nums">
-        <p className="text-brand">{row.weight_kg.toFixed(1)} kg rescued</p>
-        <p className="text-ink-primary">{row.portions.toLocaleString("en-US")} portions</p>
-        <p className="text-ink-secondary">{row.co2_saved_kg.toFixed(1)} kg CO2e avoided</p>
+        <p className="text-brand">
+          {row.weight_kg.toFixed(1)} {dict.impact.trendTooltipRescued}
+        </p>
+        <p className="text-ink-primary">
+          {row.portions.toLocaleString("en-US")} {dict.common.portionsUnit}
+        </p>
+        <p className="text-ink-secondary">
+          {row.co2_saved_kg.toFixed(1)} {dict.impact.trendTooltipAvoided}
+        </p>
       </div>
     </div>
   );
@@ -130,9 +131,11 @@ interface CategoryTooltipPayloadItem {
 function CategoryTooltip({
   active,
   payload,
+  dict,
 }: {
   active?: boolean;
   payload?: readonly CategoryTooltipPayloadItem[];
+  dict: Dictionary;
 }) {
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -147,8 +150,12 @@ function CategoryTooltip({
       <p className="font-semibold text-ink-primary">{row.label}</p>
       <div className="mt-1.5 space-y-1 font-mono tabular-nums">
         <p className="text-brand">{row.weight_kg.toFixed(1)} kg</p>
-        <p className="text-ink-primary">{row.portions.toLocaleString("en-US")} portions</p>
-        <p className="text-ink-secondary">{row.rescues} verified deliveries</p>
+        <p className="text-ink-primary">
+          {row.portions.toLocaleString("en-US")} {dict.common.portionsUnit}
+        </p>
+        <p className="text-ink-secondary">
+          {row.rescues} {dict.impact.categoryTooltipDeliveries}
+        </p>
       </div>
     </div>
   );
@@ -160,6 +167,7 @@ interface ImpactDashboardProps {
 }
 
 export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboardProps) {
+  const { locale, dict } = useI18n();
   const { status: realtimeStatus } = useRealtimeListings();
   const [trendMetric, setTrendMetric] = useState<"weight_kg" | "portions">("weight_kg");
 
@@ -173,7 +181,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
         error?: { message?: string };
       };
       if (!response.ok || !json.summary) {
-        throw new Error(json.error?.message ?? "Unable to load live impact metrics.");
+        throw new Error(json.error?.message ?? dict.impact.loadErrorFallback);
       }
       return {
         summary: json.summary,
@@ -193,28 +201,32 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
     () =>
       summary.daily_trend.map((day) => ({
         ...day,
-        shortDate: formatShortDate(day.date),
+        shortDate: formatShortDate(day.date, locale),
       })),
-    [summary.daily_trend],
+    [summary.daily_trend, locale],
   );
 
   const chartCategoryData = useMemo(
     () =>
-      summary.category_breakdown.map((entry) => ({
-        ...entry,
-        label: FOOD_CATEGORY_LABELS[entry.food_category as FoodCategory] ?? entry.food_category,
-      })),
-    [summary.category_breakdown],
+      summary.category_breakdown.map((entry) => {
+        const key = entry.food_category as FoodCategory;
+        return {
+          ...entry,
+          label: dict.common.foodCategories[key] ?? entry.food_category,
+          shortLabel: dict.common.foodCategoryShort[key] ?? entry.food_category,
+        };
+      }),
+    [summary.category_breakdown, dict],
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 max-w-full space-y-6">
       {/* Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-              Public Transparency Ledger
+              {dict.impact.eyebrow}
             </span>
             <Badge
               variant={realtimeStatus === "subscribed" ? "ok" : "default"}
@@ -222,24 +234,23 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
             >
               <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               {realtimeStatus === "subscribed"
-                ? "Realtime Telemetry"
+                ? dict.impact.realtimeBadge
                 : source === "demo"
-                  ? "Demo Corridor Baseline"
-                  : "Verified Aggregates"}
+                  ? dict.impact.demoBadge
+                  : dict.impact.verifiedBadge}
             </Badge>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
-            Verified Food Rescue Impact
+            {dict.impact.title}
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary">
-            Every delivered rescue writes an immutable impact ledger record with category-adjusted
-            CO₂e calculations. Personal contact details are stripped from public reporting.
+            {dict.impact.subtitle}
           </p>
         </div>
 
-        <Button asChild>
+        <Button asChild className="shrink-0">
           <Link href="/rescue">
-            Open Live Rescue Map
+            {dict.impact.openMap}
             <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </Button>
@@ -250,7 +261,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
           message={
             impactQuery.error instanceof Error
               ? impactQuery.error.message
-              : "Unable to refresh public impact telemetry."
+              : dict.impact.refreshErrorFallback
           }
           onRetry={() => void impactQuery.refetch()}
         />
@@ -258,14 +269,18 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
 
       {/* 4 KPI Cards (JetBrains Mono tabular-nums) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
+        <Card className="min-w-0">
           <CardContent className="p-4 sm:p-5">
-            <div className="flex items-center justify-between text-ink-secondary">
-              <span className="text-xs font-medium">Surplus Weight Rescued</span>
-              <Scale className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2 text-ink-secondary">
+              <span className="text-xs font-medium">{dict.impact.kpiWeight}</span>
+              <Scale
+                className="h-4 w-4 shrink-0 text-brand"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-3xl">
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
+              <span className="font-mono text-xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-2xl lg:text-3xl">
                 {formatImpactMetric(summary.totals.total_weight_kg, "weight")}
               </span>
               <span className="font-mono text-xs text-ink-secondary">kg</span>
@@ -273,29 +288,39 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardContent className="p-4 sm:p-5">
-            <div className="flex items-center justify-between text-ink-secondary">
-              <span className="text-xs font-medium">Meal Portions Delivered</span>
-              <Utensils className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2 text-ink-secondary">
+              <span className="text-xs font-medium">{dict.impact.kpiPortions}</span>
+              <Utensils
+                className="h-4 w-4 shrink-0 text-brand-terracotta"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-3xl">
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
+              <span className="font-mono text-xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-2xl lg:text-3xl">
                 {formatImpactMetric(summary.totals.total_portions, "portions")}
               </span>
-              <span className="font-mono text-xs text-ink-secondary">porsi</span>
+              <span className="font-mono text-xs text-ink-secondary">
+                {dict.common.portionsUnit}
+              </span>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardContent className="p-4 sm:p-5">
-            <div className="flex items-center justify-between text-ink-secondary">
-              <span className="text-xs font-medium">CO₂e Emissions Avoided</span>
-              <Leaf className="h-4 w-4 text-status-ok" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2 text-ink-secondary">
+              <span className="text-xs font-medium">{dict.impact.kpiCo2}</span>
+              <Leaf
+                className="h-4 w-4 shrink-0 text-status-ok"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold tracking-tight text-brand tabular-nums sm:text-3xl">
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
+              <span className="font-mono text-xl font-bold tracking-tight text-brand tabular-nums sm:text-2xl lg:text-3xl">
                 {formatImpactMetric(summary.totals.total_co2_saved_kg, "co2")}
               </span>
               <span className="font-mono text-xs text-ink-secondary">kg CO2e</span>
@@ -303,21 +328,25 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardContent className="p-4 sm:p-5">
-            <div className="flex items-center justify-between text-ink-secondary">
-              <span className="text-xs font-medium">Completed Rescues</span>
-              <PackageCheck className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2 text-ink-secondary">
+              <span className="text-xs font-medium">{dict.impact.kpiRescues}</span>
+              <PackageCheck
+                className="h-4 w-4 shrink-0 text-brand"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-2.5 flex items-baseline justify-between gap-2">
-              <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-3xl">
+            <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-2xl lg:text-3xl">
                 {formatImpactMetric(summary.totals.total_rescues, "count")}
               </span>
               <Badge
-                variant={summary.totals.active_urgent_count > 0 ? "urgent" : "ok"}
+                variant={summary.totals.active_urgent_count > 0 ? "terracotta" : "ok"}
                 className="font-mono text-[10px] tabular-nums"
               >
-                {summary.totals.active_urgent_count} URGENT NOW
+                {summary.totals.active_urgent_count} {dict.impact.urgentNowSuffix}
               </Badge>
             </div>
           </CardContent>
@@ -325,24 +354,25 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
       </div>
 
       {/* Charts Grid */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-12">
         {/* 14-Day Rescue Trend AreaChart */}
-        <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2 border-b border-border pb-4">
-            <div>
+        <Card className="min-w-0 overflow-hidden lg:col-span-7">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div className="min-w-0">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-                14-Day Dispatch Velocity
+                {dict.impact.trendEyebrow}
               </p>
-              <CardTitle className="mt-0.5 text-lg">Daily Rescued Surplus Trend</CardTitle>
+              <CardTitle className="mt-0.5 text-lg">{dict.impact.trendTitle}</CardTitle>
             </div>
 
             <div
-              className="flex items-center gap-1 rounded-md border border-border bg-subtle p-1"
+              className="flex shrink-0 items-center gap-1 rounded-md border border-border bg-subtle p-1"
               role="group"
-              aria-label="Select chart metric"
+              aria-label={dict.impact.trendMetricAria}
             >
               <button
                 type="button"
+                aria-pressed={trendMetric === "weight_kg"}
                 onClick={() => setTrendMetric("weight_kg")}
                 className={cn(
                   "min-h-[34px] rounded px-2.5 font-mono text-xs font-semibold transition-colors",
@@ -351,10 +381,11 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                     : "text-ink-secondary hover:text-ink-primary",
                 )}
               >
-                Weight (kg)
+                {dict.impact.weightKgButton}
               </button>
               <button
                 type="button"
+                aria-pressed={trendMetric === "portions"}
                 onClick={() => setTrendMetric("portions")}
                 className={cn(
                   "min-h-[34px] rounded px-2.5 font-mono text-xs font-semibold transition-colors",
@@ -363,18 +394,22 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                     : "text-ink-secondary hover:text-ink-primary",
                 )}
               >
-                Portions
+                {dict.impact.portionsButton}
               </button>
             </div>
           </CardHeader>
           <CardContent className="p-4 sm:p-5">
             {chartTrendData.length === 0 ? (
               <ActionableEmptyState
-                title="No rescue trend recorded yet"
-                description="Completed deliveries will automatically populate the 14-day timeline."
+                title={dict.impact.trendEmptyTitle}
+                description={dict.impact.trendEmptyDesc}
               />
             ) : (
-              <div className="h-[280px] w-full min-w-0">
+              <div
+                className="h-[280px] w-full min-w-0"
+                role="img"
+                aria-label={`${dict.impact.trendTitle}: ${formatImpactMetric(summary.totals.total_weight_kg, "weight")} kg, ${formatImpactMetric(summary.totals.total_portions, "portions")} ${dict.common.portionsUnit}`}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={chartTrendData}
@@ -392,7 +427,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                       axisLine={false}
                       tickLine={false}
                     />
-                    <Tooltip content={<TrendTooltip />} />
+                    <Tooltip content={<TrendTooltip locale={locale} dict={dict} />} />
                     <Area
                       type="monotone"
                       dataKey={trendMetric}
@@ -410,22 +445,26 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
         </Card>
 
         {/* Food Category Breakdown BarChart */}
-        <Card className="lg:col-span-5">
+        <Card className="min-w-0 overflow-hidden lg:col-span-5">
           <CardHeader className="border-b border-border pb-4">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-              Surplus Composition
+              {dict.impact.categoryEyebrow}
             </p>
-            <CardTitle className="mt-0.5 text-lg">Rescued Weight by Category</CardTitle>
+            <CardTitle className="mt-0.5 text-lg">{dict.impact.categoryTitle}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 p-4 sm:p-5">
             {chartCategoryData.length === 0 ? (
               <ActionableEmptyState
-                title="No category metrics yet"
-                description="Category breakdowns appear once deliveries are confirmed."
+                title={dict.impact.categoryEmptyTitle}
+                description={dict.impact.categoryEmptyDesc}
               />
             ) : (
               <>
-                <div className="h-[200px] w-full min-w-0">
+                <div
+                  className="h-[200px] w-full min-w-0"
+                  role="img"
+                  aria-label={`${dict.impact.categoryTitle}: ${chartCategoryData[0]?.label ?? ""}`}
+                >
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={chartCategoryData}
@@ -433,7 +472,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                       <XAxis
-                        dataKey="food_category"
+                        dataKey="shortLabel"
                         tick={{ fontSize: 10, fill: "#4B5563" }}
                         axisLine={{ stroke: "#E5E7EB" }}
                         tickLine={false}
@@ -443,7 +482,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip content={<CategoryTooltip />} />
+                      <Tooltip content={<CategoryTooltip dict={dict} />} />
                       <Bar dataKey="weight_kg" radius={[4, 4, 0, 0]}>
                         {chartCategoryData.map((entry, idx) => (
                           <Cell
@@ -460,11 +499,11 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                   {chartCategoryData.slice(0, 4).map((item) => (
                     <div
                       key={item.food_category}
-                      className="flex items-center justify-between py-2 text-xs"
+                      className="flex items-center justify-between gap-2 py-2 text-xs"
                     >
-                      <span className="font-medium text-ink-primary">{item.label}</span>
-                      <span className="font-mono text-ink-secondary tabular-nums">
-                        {item.weight_kg.toFixed(1)} kg · {item.portions} porsi
+                      <span className="truncate font-medium text-ink-primary">{item.label}</span>
+                      <span className="shrink-0 font-mono text-ink-secondary tabular-nums">
+                        {item.weight_kg.toFixed(1)} kg · {item.portions} {dict.common.portionsUnit}
                       </span>
                     </div>
                   ))}
@@ -476,28 +515,28 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
       </div>
 
       {/* Recent Verified Rescues Feed (Anonymized) */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
-          <div>
+      <Card className="w-full min-w-0 overflow-hidden">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+          <div className="min-w-0">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-              Anonymized Field Distribution
+              {dict.impact.recentEyebrow}
             </p>
-            <CardTitle className="mt-0.5 text-lg">
-              Recent Verified Rescues (Street Outreach, Orphanages &amp; Food Banks)
-            </CardTitle>
+            <CardTitle className="mt-0.5 text-lg">{dict.impact.recentTitle}</CardTitle>
           </div>
-          <Badge variant="brand" className="hidden font-mono text-[11px] sm:inline-flex">
+          <Badge variant="brand" className="hidden shrink-0 font-mono text-[11px] sm:inline-flex">
             <Activity className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            LAST {summary.recent_rescues.length} DELIVERIES
+            {dict.impact.lastDeliveriesPrefix}
+            {summary.recent_rescues.length}
+            {dict.impact.lastDeliveriesSuffix}
           </Badge>
         </CardHeader>
         <CardContent className="p-0">
           {summary.recent_rescues.length === 0 ? (
             <div className="p-6">
               <ActionableEmptyState
-                title="No completed rescues yet"
-                description="Once couriers or recipients confirm delivery with a handover code, verified deliveries appear here."
-                actionLabel="Browse Live Surplus"
+                title={dict.impact.recentEmptyTitle}
+                description={dict.impact.recentEmptyDesc}
+                actionLabel={dict.impact.recentEmptyAction}
                 actionHref="/rescue"
               />
             </div>
@@ -505,10 +544,10 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
             <div className="divide-y divide-border">
               {summary.recent_rescues.map((rescue) => {
                 const categoryLabel =
-                  FOOD_CATEGORY_LABELS[rescue.food_category as FoodCategory] ??
+                  dict.common.foodCategories[rescue.food_category as FoodCategory] ??
                   rescue.food_category;
                 const orgTypeLabel =
-                  ORG_TYPE_LABELS[rescue.organization_type] ?? "Community Partner";
+                  dict.common.orgTypes[rescue.organization_type] ?? dict.common.orgTypes.individual;
 
                 return (
                   <div
@@ -522,7 +561,7 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                        <span className="truncate text-sm font-semibold text-ink-primary">
+                        <span className="break-words text-sm font-semibold text-ink-primary">
                           {rescue.organization_name}
                         </span>
                         <Badge
@@ -546,15 +585,19 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
                           {categoryLabel}
                         </span>
                         <span className="font-mono text-[11px]">
-                          {formatDeliveredRelative(rescue.delivered_at)}
+                          {formatDeliveredRelative(
+                            rescue.delivered_at,
+                            locale,
+                            dict.impact.recentlyFallback,
+                          )}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
-                      <div className="text-right">
+                      <div className="sm:text-right">
                         <p className="font-semibold text-ink-primary">
-                          {rescue.portions.toLocaleString("en-US")} porsi
+                          {rescue.portions.toLocaleString("en-US")} {dict.common.portionsUnit}
                         </p>
                         <p className="text-ink-secondary">{rescue.weight_kg.toFixed(1)} kg</p>
                       </div>

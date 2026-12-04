@@ -1,6 +1,8 @@
 .next/
 node_modules/
 coverage/
+playwright-report/
+test-results/
 package-lock.json
 next-env.d.ts
 public/sw.js

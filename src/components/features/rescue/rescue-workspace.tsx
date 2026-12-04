@@ -6,15 +6,19 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
+  Croissant,
+  Leaf,
   List,
   Loader2,
   Map as MapIcon,
   MapPin,
+  Milk,
   Package,
   Radio,
   RefreshCw,
   ShieldCheck,
   Thermometer,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -56,16 +60,11 @@ import {
   formatDistanceKm,
   type GeoCoordinate,
 } from "@/lib/domain/matching";
+import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
-import {
-  FOOD_CATEGORIES,
-  FOOD_CATEGORY_LABELS,
-  STORAGE_TYPE_LABELS,
-  STORAGE_TYPES,
-  type FoodCategory,
-} from "@/lib/validators/listing";
+import { FOOD_CATEGORIES, STORAGE_TYPES, type FoodCategory } from "@/lib/validators/listing";
 import type { NearbySurplusListing } from "@/services/matching";
-import type { ClaimRow, UserRole } from "@/types/database";
+import type { ClaimRow, StorageType, UserRole } from "@/types/database";
 
 const RescueMap = dynamic(
   () => import("@/components/features/map/rescue-map").then((mod) => mod.RescueMap),
@@ -73,7 +72,7 @@ const RescueMap = dynamic(
     ssr: false,
     loading: () => (
       <div
-        className="flex h-full min-h-[380px] w-full flex-col justify-between rounded-lg border border-border bg-subtle p-4"
+        className="flex h-full min-h-[420px] w-full flex-col justify-between rounded-lg border border-border bg-subtle p-4"
         role="status"
         aria-label="Loading interactive rescue map"
       >
@@ -91,6 +90,25 @@ const RescueMap = dynamic(
   },
 );
 
+function CategoryStripIcon({ category }: { category: string }) {
+  switch (category) {
+    case "bakery":
+      return <Croissant className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    case "produce":
+      return <Leaf className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    case "dairy":
+      return <Milk className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    case "packaged":
+      return <Package className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    case "prepared_meal":
+    case "protein":
+    default:
+      return (
+        <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      );
+  }
+}
+
 interface NearbyApiResponse {
   listings?: NearbySurplusListing[];
   source?: "supabase" | "demo";
@@ -103,6 +121,7 @@ export interface RescueWorkspaceProps {
 }
 
 export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
+  const { dict } = useI18n();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeListings();
 
@@ -156,7 +175,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
       const response = await fetch(`/api/listings/nearby?${queryString}`);
       const json = (await response.json()) as NearbyApiResponse;
       if (!response.ok || !json.listings) {
-        throw new Error(json.error?.message ?? "Unable to load nearby rescue listings.");
+        throw new Error(json.error?.message ?? dict.rescue.loadErrorFallback);
       }
       return {
         listings: json.listings,
@@ -204,7 +223,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
         error?: { message?: string };
       };
       if (!response.ok || !json.claim) {
-        throw new Error(json.error?.message ?? "Unable to claim listing.");
+        throw new Error(json.error?.message ?? dict.rescue.claimErrorFallback);
       }
       return json.claim;
     },
@@ -275,13 +294,13 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
   const dataSource = nearbyQuery.data?.source ?? "demo";
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 max-w-full space-y-4">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-              PostGIS Radius Dispatch
+              {dict.rescue.eyebrow}
             </span>
             <Badge
               variant={realtimeStatus === "subscribed" ? "ok" : "default"}
@@ -289,24 +308,24 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
             >
               <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               {realtimeStatus === "subscribed"
-                ? "Realtime Live"
+                ? dict.rescue.realtimeLive
                 : dataSource === "demo"
-                  ? "Demo Corridor Data"
-                  : "Polling Sync"}
+                  ? dict.rescue.demoData
+                  : dict.rescue.pollingSync}
             </Badge>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary">
-            Live Surplus Rescue Map
+            {dict.rescue.title}
           </h1>
-          <p className="mt-0.5 text-sm text-ink-secondary">
-            Showing verified surplus within{" "}
-            <span className="font-mono font-semibold text-ink-primary">{radiusKm} km</span> of{" "}
-            <span className="font-medium text-ink-primary">{centerLabel}</span>. Urgent windows
-            (&le;2h) are prioritized first.
+          <p className="mt-0.5 break-words text-sm text-ink-secondary">
+            {interpolateMessage(dict.rescue.subtitleTemplate, {
+              radius: radiusKm,
+              center: centerLabel,
+            })}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -319,13 +338,13 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            Sync Feed
+            {dict.rescue.syncFeed}
           </Button>
           {mode === "dashboard" && canClaimRole ? (
             <Button asChild variant="outline" size="sm">
               <Link href="/dashboard/claims">
                 <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                My Claims
+                {dict.rescue.myClaims}
               </Link>
             </Button>
           ) : null}
@@ -333,57 +352,57 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
       </div>
 
       {/* Filter Strip */}
-      <Card>
-        <CardContent className="grid gap-3 p-3.5 sm:grid-cols-3">
-          <div className="space-y-1">
+      <Card className="w-full min-w-0 overflow-hidden">
+        <CardContent className="grid min-w-0 gap-3 p-3.5 sm:grid-cols-3">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="rescueUrgencyFilter" className="text-xs text-ink-secondary">
-              Urgency Tier
+              {dict.rescue.urgencyLabel}
             </Label>
             <Select value={urgencyFilter} onValueChange={setUrgencyFilter}>
-              <SelectTrigger id="rescueUrgencyFilter">
-                <SelectValue placeholder="All urgency tiers" />
+              <SelectTrigger id="rescueUrgencyFilter" className="w-full min-w-0">
+                <SelectValue placeholder={dict.rescue.urgencyAll} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Active Windows</SelectItem>
-                <SelectItem value="critical">Critical (&lt; 2h remaining)</SelectItem>
-                <SelectItem value="urgent">Urgent (2h–4h remaining)</SelectItem>
-                <SelectItem value="ok">Fresh (&gt; 4h remaining)</SelectItem>
+                <SelectItem value="all">{dict.rescue.urgencyAll}</SelectItem>
+                <SelectItem value="critical">{dict.rescue.urgencyCritical}</SelectItem>
+                <SelectItem value="urgent">{dict.rescue.urgencyUrgent}</SelectItem>
+                <SelectItem value="ok">{dict.rescue.urgencyOk}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="rescueStorageFilter" className="text-xs text-ink-secondary">
-              Storage Tier
+              {dict.rescue.storageLabel}
             </Label>
             <Select value={storageFilter} onValueChange={setStorageFilter}>
-              <SelectTrigger id="rescueStorageFilter">
-                <SelectValue placeholder="All storage tiers" />
+              <SelectTrigger id="rescueStorageFilter" className="w-full min-w-0">
+                <SelectValue placeholder={dict.rescue.storageAll} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Storage Tiers</SelectItem>
+                <SelectItem value="all">{dict.rescue.storageAll}</SelectItem>
                 {STORAGE_TYPES.map((storage) => (
                   <SelectItem key={storage} value={storage}>
-                    {STORAGE_TYPE_LABELS[storage]}
+                    {dict.common.storageTypes[storage]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="rescueCategoryFilter" className="text-xs text-ink-secondary">
-              Food Category
+              {dict.rescue.categoryLabel}
             </Label>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger id="rescueCategoryFilter">
-                <SelectValue placeholder="All food categories" />
+              <SelectTrigger id="rescueCategoryFilter" className="w-full min-w-0">
+                <SelectValue placeholder={dict.rescue.categoryAll} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Food Categories</SelectItem>
+                <SelectItem value="all">{dict.rescue.categoryAll}</SelectItem>
                 {FOOD_CATEGORIES.map((category) => (
                   <SelectItem key={category} value={category}>
-                    {FOOD_CATEGORY_LABELS[category]}
+                    {dict.common.foodCategories[category]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -393,41 +412,50 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
       </Card>
 
       {/* Mobile Map / List Toggle (< 1024px) */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface p-1 lg:hidden">
+      <div
+        role="group"
+        aria-label={dict.rescue.viewSwitchAria}
+        data-testid="mobile-view-toggle"
+        className="grid w-full min-w-0 grid-cols-2 gap-2 rounded-lg border border-border bg-surface p-1 lg:hidden"
+      >
         <button
           type="button"
+          aria-pressed={mobileView === "map"}
           onClick={() => setMobileView("map")}
           className={cn(
-            "flex min-h-[44px] items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors",
+            "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
             mobileView === "map"
               ? "bg-brand text-white"
               : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
           )}
         >
-          <MapIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Map View
+          <MapIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="truncate">{dict.rescue.mapView}</span>
         </button>
         <button
           type="button"
+          aria-pressed={mobileView === "list"}
           onClick={() => setMobileView("list")}
           className={cn(
-            "flex min-h-[44px] items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors",
+            "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
             mobileView === "list"
               ? "bg-brand text-white"
               : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
           )}
         >
-          <List className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Live List ({filteredListings.length})
+          <List className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="truncate">
+            {dict.rescue.liveList} ({filteredListings.length})
+          </span>
         </button>
       </div>
 
       {/* Desktop 60% Map / 40% Feed Split-Screen Workspace */}
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
+      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
         {/* 60% Interactive MapLibre GL Panel */}
         <div
           className={cn(
-            "relative h-[520px] lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-14rem)] lg:min-h-[540px]",
+            "relative h-[480px] w-full min-w-0 max-w-full sm:h-[540px] lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-14rem)] lg:min-h-[540px]",
             mobileView === "map" ? "block" : "hidden",
           )}
         >
@@ -445,7 +473,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
         {/* 40% Scrollable Live Rescue Feed */}
         <div
           className={cn(
-            "space-y-3 lg:block lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1",
+            "w-full min-w-0 max-w-full space-y-3 lg:block lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1",
             mobileView === "list" ? "block" : "hidden",
           )}
         >
@@ -456,15 +484,18 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
               message={
                 nearbyQuery.error instanceof Error
                   ? nearbyQuery.error.message
-                  : "Unable to load nearby surplus listings."
+                  : dict.rescue.loadErrorFallback
               }
               onRetry={() => void nearbyQuery.refetch()}
             />
           ) : filteredListings.length === 0 ? (
             <ActionableEmptyState
-              title="No active surplus within this radius"
-              description={`No claimable food surplus matched within ${radiusKm} km of ${centerLabel}. Expand your radius to 25 km or clear active filters.`}
-              actionLabel="Expand to 25 km & Reset"
+              title={dict.rescue.emptyTitle}
+              description={interpolateMessage(dict.rescue.emptyDescriptionTemplate, {
+                radius: radiusKm,
+                center: centerLabel,
+              })}
+              actionLabel={dict.rescue.emptyAction}
               onAction={resetFilters}
             />
           ) : (
@@ -474,8 +505,12 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                 item.effective_status === "expired" ||
                 item.remaining_ms <= 0;
               const isSelected = selectedListing?.id === item.id;
-              const categoryLabel =
-                FOOD_CATEGORY_LABELS[item.food_category as FoodCategory] ?? item.food_category;
+              const categoryKey = item.food_category as FoodCategory;
+              const categoryLabel = dict.common.foodCategories[categoryKey] ?? item.food_category;
+              const storageLabel =
+                dict.common.storageShort[item.storage_type as StorageType] ?? item.storage_type;
+              const isWarmFoodCategory =
+                item.food_category === "prepared_meal" || item.food_category === "bakery";
 
               return (
                 <Card
@@ -489,12 +524,14 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                   }}
                   onClick={() => handleSelectFromFeed(item.id)}
                   className={cn(
-                    "cursor-pointer overflow-hidden transition-colors",
-                    isSelected ? "border-brand bg-brand-mint/25" : "hover:border-ink-secondary/40",
+                    "w-full min-w-0 cursor-pointer overflow-hidden transition-all duration-200",
+                    isSelected
+                      ? "border-brand bg-brand-mint/25 ring-1 ring-brand/30"
+                      : "hover:border-ink-secondary/40",
                   )}
                 >
                   {item.image_url ? (
-                    <div className="relative aspect-[16/9] w-full border-b border-border bg-subtle">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-subtle">
                       <Image
                         src={item.image_url}
                         alt={item.title}
@@ -502,30 +539,60 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                         unoptimized
                         className="object-cover"
                       />
+                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink-primary">
+                        <CategoryStripIcon category={item.food_category} />
+                        {categoryLabel}
+                      </span>
                     </div>
-                  ) : null}
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex items-center justify-between gap-2 border-b border-border px-4 py-2",
+                        isWarmFoodCategory
+                          ? "bg-brand-terracottaTint/70 text-brand-terracotta"
+                          : "bg-brand-mint/60 text-brand",
+                      )}
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide">
+                        <CategoryStripIcon category={item.food_category} />
+                        <span className="truncate">{categoryLabel}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums">
+                        {formatDistanceKm(item.distance_km)}
+                      </span>
+                    </div>
+                  )}
 
-                  <CardContent className="space-y-3 p-4">
+                  <CardContent className="min-w-0 space-y-3 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="default" className="font-mono text-[10px] uppercase">
-                            {categoryLabel}
-                          </Badge>
                           <Badge variant="default" className="font-mono text-[10px] uppercase">
                             <Thermometer
                               className="h-3 w-3"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
-                            {item.storage_type}
+                            {storageLabel}
                           </Badge>
-                          <Badge variant="brand" className="font-mono text-[10px] tabular-nums">
-                            {formatDistanceKm(item.distance_km)}
-                          </Badge>
+                          {item.image_url ? (
+                            <Badge variant="brand" className="font-mono text-[10px] tabular-nums">
+                              {formatDistanceKm(item.distance_km)}
+                            </Badge>
+                          ) : null}
                         </div>
-                        <h2 className="text-sm font-semibold leading-snug tracking-tight text-ink-primary">
-                          {item.title}
+                        <h2 className="break-words text-sm font-semibold leading-snug tracking-tight text-ink-primary">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleSelectFromFeed(item.id);
+                            }}
+                            className="text-left hover:underline focus-visible:underline"
+                          >
+                            {item.title}
+                          </button>
                         </h2>
                       </div>
 
@@ -536,7 +603,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                     </div>
 
                     {item.donor ? (
-                      <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
                         <ShieldCheck
                           className={cn(
                             "h-3.5 w-3.5 shrink-0",
@@ -545,33 +612,33 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                        <span className="font-medium text-ink-primary">
+                        <span className="truncate font-medium text-ink-primary">
                           {item.donor.organization_name ?? item.donor.full_name}
                         </span>
                         {item.donor.verified ? (
                           <span className="font-mono text-[10px] uppercase text-brand">
-                            Verified
+                            {dict.common.verified}
                           </span>
                         ) : null}
                       </div>
                     ) : null}
 
-                    <p className="flex items-start gap-1.5 text-xs leading-relaxed text-ink-secondary">
+                    <p className="flex min-w-0 items-start gap-1.5 text-xs leading-relaxed text-ink-secondary">
                       <MapPin
                         className="mt-0.5 h-3.5 w-3.5 shrink-0"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>{item.pickup_address}</span>
+                      <span className="min-w-0 break-words">{item.pickup_address}</span>
                     </p>
 
                     {item.safety_notes ? (
-                      <p className="rounded-md border border-border bg-subtle px-2.5 py-2 text-xs text-ink-secondary">
+                      <p className="break-words rounded-md border border-border bg-subtle px-2.5 py-2 text-xs text-ink-secondary">
                         {item.safety_notes}
                       </p>
                     ) : null}
 
-                    <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                       <div className="font-mono text-xs text-ink-primary tabular-nums">
                         <span className="inline-flex items-center gap-1 font-semibold">
                           <Package
@@ -579,7 +646,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
-                          {item.quantity_portions} portions
+                          {item.quantity_portions} {dict.common.portionsUnit}
                         </span>
                         <span className="ml-2 text-ink-secondary">
                           {item.weight_kg.toFixed(1)} kg
@@ -596,7 +663,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                             openClaimDrawer(item);
                           }}
                         >
-                          {isExpiredNow ? "Expired & Locked" : "Claim Surplus"}
+                          {isExpiredNow ? dict.rescue.expiredLocked : dict.rescue.claimSurplus}
                         </Button>
                       ) : !isAuthenticated ? (
                         <Button
@@ -605,11 +672,11 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                           size="sm"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          <Link href="/login">Sign In to Claim</Link>
+                          <Link href="/login">{dict.rescue.signInToClaim}</Link>
                         </Button>
                       ) : (
                         <span className="font-mono text-[11px] text-ink-secondary">
-                          Recipient role claims
+                          {dict.rescue.recipientOnlyHint}
                         </span>
                       )}
                     </div>
@@ -629,9 +696,9 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed inset-x-0 bottom-0 z-40 rounded-t-xl border-t border-border bg-surface p-4 shadow-lg lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 max-w-full rounded-t-xl border-t border-border bg-surface p-4 lg:hidden"
             role="dialog"
-            aria-label="Selected surplus listing details"
+            aria-label={dict.rescue.mobileSheetAria}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true" />
             <div className="flex items-start justify-between gap-3">
@@ -645,24 +712,28 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                     onExpire={() => handleListingExpire(selectedListing.id)}
                   />
                 </div>
-                <h2 className="text-base font-semibold tracking-tight text-ink-primary">
+                <h2 className="break-words text-base font-semibold tracking-tight text-ink-primary">
                   {selectedListing.title}
                 </h2>
-                <p className="text-xs text-ink-secondary">{selectedListing.pickup_address}</p>
+                <p className="break-words text-xs text-ink-secondary">
+                  {selectedListing.pickup_address}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileSheetOpen(false)}
-                aria-label="Close listing detail sheet"
+                aria-label={dict.rescue.closeSheetAria}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-subtle text-ink-secondary"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
               <div className="font-mono text-xs text-ink-primary tabular-nums">
-                <span className="font-semibold">{selectedListing.quantity_portions} portions</span>
+                <span className="font-semibold">
+                  {selectedListing.quantity_portions} {dict.common.portionsUnit}
+                </span>
                 <span className="ml-2 text-ink-secondary">
                   ({selectedListing.weight_kg.toFixed(1)} kg)
                 </span>
@@ -679,14 +750,16 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                   }
                   onClick={() => openClaimDrawer(selectedListing)}
                 >
-                  Claim Surplus
+                  {dict.rescue.claimSurplus}
                 </Button>
               ) : !isAuthenticated ? (
                 <Button asChild className="min-h-[44px]">
-                  <Link href="/login">Sign In to Claim</Link>
+                  <Link href="/login">{dict.rescue.signInToClaim}</Link>
                 </Button>
               ) : (
-                <span className="font-mono text-xs text-ink-secondary">Recipient role claims</span>
+                <span className="font-mono text-xs text-ink-secondary">
+                  {dict.rescue.recipientOnlyHint}
+                </span>
               )}
             </div>
           </motion.div>
@@ -710,40 +783,37 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-status-ok">
                   <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                  Surplus Claim Confirmed
+                  {dict.rescue.claimConfirmedTitle}
                 </DialogTitle>
-                <DialogDescription>
-                  This listing is now reserved exclusively for your organization. Share the handover
-                  code with your courier or donor desk.
-                </DialogDescription>
+                <DialogDescription>{dict.rescue.claimConfirmedDesc}</DialogDescription>
               </DialogHeader>
 
               <div className="mt-4 space-y-3 rounded-lg border border-border bg-brand-mint p-4">
-                <p className="text-xs font-medium text-ink-secondary">Handover Code</p>
+                <p className="text-xs font-medium text-ink-secondary">
+                  {dict.rescue.handoverCodeLabel}
+                </p>
                 <p className="font-mono text-2xl font-bold tracking-wider text-brand tabular-nums">
                   {claimedResult.handover_code}
                 </p>
                 <p className="font-mono text-xs text-ink-primary">
-                  {claimedResult.claimed_portions} portions • {claimTarget.title}
+                  {claimedResult.claimed_portions} {dict.common.portionsUnit} • {claimTarget.title}
                 </p>
               </div>
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setClaimTarget(null)}>
-                  Continue Browsing
+                  {dict.rescue.continueBrowsing}
                 </Button>
                 <Button asChild>
-                  <Link href="/dashboard/claims">Open Claim Tracker</Link>
+                  <Link href="/dashboard/claims">{dict.rescue.openClaimTracker}</Link>
                 </Button>
               </DialogFooter>
             </>
           ) : claimTarget ? (
             <>
               <DialogHeader>
-                <DialogTitle>Confirm Atomic Rescue Claim</DialogTitle>
-                <DialogDescription>
-                  Claiming locks this surplus listing atomically so no duplicate claims can occur.
-                </DialogDescription>
+                <DialogTitle>{dict.rescue.claimDialogTitle}</DialogTitle>
+                <DialogDescription>{dict.rescue.claimDialogDesc}</DialogDescription>
               </DialogHeader>
 
               <div className="mt-4 space-y-4">
@@ -760,7 +830,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="claimPortions">Portions to Claim</Label>
+                    <Label htmlFor="claimPortions">{dict.rescue.portionsToClaim}</Label>
                     <div className="flex gap-1.5">
                       <button
                         type="button"
@@ -778,7 +848,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                         onClick={() => setClaimPortions(claimTarget.quantity_portions)}
                         className="rounded border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium hover:border-brand"
                       >
-                        Full ({claimTarget.quantity_portions})
+                        {dict.rescue.fullOption} ({claimTarget.quantity_portions})
                       </button>
                     </div>
                   </div>
@@ -795,14 +865,16 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                     className="font-mono"
                   />
                   <p className="font-mono text-xs text-brand">
-                    Estimated CO2e avoided: {estimatedClaimCo2.toFixed(2)} kg
+                    {interpolateMessage(dict.rescue.estimatedCo2Template, {
+                      kg: estimatedClaimCo2.toFixed(2),
+                    })}
                   </p>
                 </div>
 
                 {claimError ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-md border border-status-critical/40 bg-red-50 px-3 py-2.5 text-xs text-status-critical"
+                    className="flex items-start gap-2 rounded-md border border-status-critical/40 bg-status-criticalTint px-3 py-2.5 text-xs text-status-criticalInk"
                   >
                     <AlertTriangle
                       className="mt-0.5 h-4 w-4 shrink-0"
@@ -816,7 +888,7 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setClaimTarget(null)}>
-                  Cancel
+                  {dict.common.cancel}
                 </Button>
                 <Button
                   type="button"
@@ -836,11 +908,15 @@ export function RescueWorkspace({ mode, userRole }: RescueWorkspaceProps) {
                 >
                   {claimMutation.isPending ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                      Reserving...
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      {dict.rescue.reserving}
                     </>
                   ) : (
-                    "Confirm Atomic Claim"
+                    dict.rescue.confirmAtomicClaim
                   )}
                 </Button>
               </DialogFooter>

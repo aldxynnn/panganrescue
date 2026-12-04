@@ -2,8 +2,16 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { I18nProvider } from "@/lib/i18n/i18n-provider";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/types";
 
-export function AppProviders({ children }: { children: ReactNode }) {
+export function AppProviders({
+  children,
+  initialLocale = DEFAULT_LOCALE,
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -24,5 +32,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <I18nProvider initialLocale={initialLocale}>{children}</I18nProvider>
+    </QueryClientProvider>
+  );
 }

@@ -14,6 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test --project=e2e",
+    "docs:screenshots": "playwright test --project=screenshots",
+    "generate:icons": "node scripts/generate-pwa-icons.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -42,7 +45,9 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@next/eslint-plugin-next": "^15.2.0",
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^22.13.9",

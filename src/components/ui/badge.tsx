@@ -9,10 +9,11 @@ const badgeVariants = cva(
       variant: {
         default: "border-border bg-subtle text-ink-primary",
         brand: "border-brand/20 bg-brand-mint text-brand",
+        terracotta: "border-brand-terracotta/25 bg-brand-terracottaTint text-brand-terracotta",
         ok: "border-status-ok/25 bg-brand-mint text-status-ok",
-        urgent: "border-status-urgent/30 bg-amber-50 text-status-urgent",
-        critical: "border-status-critical/30 bg-red-50 text-status-critical",
-        expired: "border-status-expired/30 bg-subtle text-status-expired",
+        urgent: "border-status-urgent/30 bg-status-urgentTint text-status-urgentInk",
+        critical: "border-status-critical/30 bg-status-criticalTint text-status-criticalInk",
+        expired: "border-status-expired/30 bg-subtle text-status-expiredInk",
       },
     },
     defaultVariants: {

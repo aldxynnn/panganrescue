@@ -14,8 +14,12 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { PanganRescueLogo, PanganRescueMark } from "@/components/features/brand/pangan-rescue-logo";
+import { LanguageToggle } from "@/components/features/layout/language-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { Dictionary } from "@/lib/i18n/types";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { ProfileRow, UserRole } from "@/types/database";
@@ -28,7 +32,10 @@ interface NavItem {
   exact?: boolean;
 }
 
-function getNavItemsForRole(role: UserRole | undefined): {
+function getNavItemsForRole(
+  role: UserRole | undefined,
+  dict: Dictionary,
+): {
   sidebar: NavItem[];
   mobile: NavItem[];
 } {
@@ -37,26 +44,31 @@ function getNavItemsForRole(role: UserRole | undefined): {
       const items: NavItem[] = [
         {
           href: "/dashboard",
-          label: "Overview",
-          mobileLabel: "Overview",
+          label: dict.nav.overview,
+          mobileLabel: dict.nav.overviewMobile,
           icon: LayoutDashboard,
           exact: true,
         },
         {
           href: "/dashboard/listings",
-          label: "My Listings",
-          mobileLabel: "Listings",
+          label: dict.nav.myListings,
+          mobileLabel: dict.nav.listingsMobile,
           icon: Package,
           exact: true,
         },
         {
           href: "/dashboard/listings/new",
-          label: "Post Surplus",
-          mobileLabel: "Post",
+          label: dict.nav.postSurplus,
+          mobileLabel: dict.nav.postMobile,
           icon: PlusCircle,
           exact: true,
         },
-        { href: "/dashboard/rescue", label: "Live Feed", mobileLabel: "Feed", icon: MapPin },
+        {
+          href: "/dashboard/rescue",
+          label: dict.nav.liveFeed,
+          mobileLabel: dict.nav.feedMobile,
+          icon: MapPin,
+        },
       ];
       return { sidebar: items, mobile: items };
     }
@@ -64,14 +76,29 @@ function getNavItemsForRole(role: UserRole | undefined): {
       const items: NavItem[] = [
         {
           href: "/dashboard",
-          label: "Overview",
-          mobileLabel: "Overview",
+          label: dict.nav.overview,
+          mobileLabel: dict.nav.overviewMobile,
           icon: LayoutDashboard,
           exact: true,
         },
-        { href: "/dashboard/deliveries", label: "Deliveries", mobileLabel: "Deliver", icon: Truck },
-        { href: "/dashboard/rescue", label: "Live Feed", mobileLabel: "Feed", icon: MapPin },
-        { href: "/dashboard/claims", label: "Claims", mobileLabel: "Claims", icon: ClipboardCheck },
+        {
+          href: "/dashboard/deliveries",
+          label: dict.nav.deliveries,
+          mobileLabel: dict.nav.deliverMobile,
+          icon: Truck,
+        },
+        {
+          href: "/dashboard/rescue",
+          label: dict.nav.liveFeed,
+          mobileLabel: dict.nav.feedMobile,
+          icon: MapPin,
+        },
+        {
+          href: "/dashboard/claims",
+          label: dict.nav.claims,
+          mobileLabel: dict.nav.claimsMobile,
+          icon: ClipboardCheck,
+        },
       ];
       return { sidebar: items, mobile: items };
     }
@@ -79,19 +106,39 @@ function getNavItemsForRole(role: UserRole | undefined): {
       const sidebar: NavItem[] = [
         {
           href: "/dashboard",
-          label: "Overview",
-          mobileLabel: "Overview",
+          label: dict.nav.overview,
+          mobileLabel: dict.nav.overviewMobile,
           icon: LayoutDashboard,
           exact: true,
         },
-        { href: "/dashboard/rescue", label: "Live Rescue", mobileLabel: "Rescue", icon: MapPin },
-        { href: "/dashboard/listings", label: "Listings", mobileLabel: "Listings", icon: Package },
-        { href: "/dashboard/claims", label: "Claims", mobileLabel: "Claims", icon: ClipboardCheck },
-        { href: "/dashboard/deliveries", label: "Deliveries", mobileLabel: "Deliver", icon: Truck },
+        {
+          href: "/dashboard/rescue",
+          label: dict.nav.liveRescue,
+          mobileLabel: dict.nav.rescueMobile,
+          icon: MapPin,
+        },
+        {
+          href: "/dashboard/listings",
+          label: dict.nav.listingsAdmin,
+          mobileLabel: dict.nav.listingsMobile,
+          icon: Package,
+        },
+        {
+          href: "/dashboard/claims",
+          label: dict.nav.claims,
+          mobileLabel: dict.nav.claimsMobile,
+          icon: ClipboardCheck,
+        },
+        {
+          href: "/dashboard/deliveries",
+          label: dict.nav.deliveries,
+          mobileLabel: dict.nav.deliverMobile,
+          icon: Truck,
+        },
         {
           href: "/dashboard/admin",
-          label: "Verification",
-          mobileLabel: "Verify",
+          label: dict.nav.verification,
+          mobileLabel: dict.nav.verifyMobile,
           icon: ShieldCheck,
         },
       ];
@@ -103,16 +150,21 @@ function getNavItemsForRole(role: UserRole | undefined): {
       const items: NavItem[] = [
         {
           href: "/dashboard",
-          label: "Overview",
-          mobileLabel: "Overview",
+          label: dict.nav.overview,
+          mobileLabel: dict.nav.overviewMobile,
           icon: LayoutDashboard,
           exact: true,
         },
-        { href: "/dashboard/rescue", label: "Live Rescue", mobileLabel: "Rescue", icon: MapPin },
+        {
+          href: "/dashboard/rescue",
+          label: dict.nav.liveRescue,
+          mobileLabel: dict.nav.rescueMobile,
+          icon: MapPin,
+        },
         {
           href: "/dashboard/claims",
-          label: "My Claims",
-          mobileLabel: "Claims",
+          label: dict.nav.myClaims,
+          mobileLabel: dict.nav.claimsMobile,
           icon: ClipboardCheck,
         },
       ];
@@ -137,7 +189,9 @@ interface DashboardShellProps {
 export function DashboardShell({ profile, email, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { sidebar, mobile } = getNavItemsForRole(profile?.role);
+  const { dict } = useI18n();
+  const role: UserRole = profile?.role ?? "recipient";
+  const { sidebar, mobile } = getNavItemsForRole(profile?.role, dict);
 
   async function handleSignOut() {
     const supabase = createBrowserSupabaseClient();
@@ -147,33 +201,33 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink-primary lg:flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-primary lg:flex">
       {/* Desktop Slim Sidebar (240px) */}
       <aside className="hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand font-mono text-xs font-bold text-white">
-              PR
-            </span>
-            <span className="text-sm font-bold tracking-tight text-ink-primary">PanganRescue</span>
+          <Link href="/" className="min-w-0">
+            <PanganRescueLogo size="sm" />
           </Link>
         </div>
 
         <div className="border-b border-border p-4">
           <p className="truncate text-sm font-semibold text-ink-primary">
-            {profile?.organization_name ?? profile?.full_name ?? email ?? "Coordinator"}
+            {profile?.organization_name ??
+              profile?.full_name ??
+              email ??
+              dict.nav.coordinatorFallback}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge variant="brand" className="font-mono uppercase">
-              {profile?.role ?? "recipient"}
+              {dict.common.roles[role]}
             </Badge>
             <Badge variant={profile?.verified ? "ok" : "urgent"} className="font-mono text-[10px]">
-              {profile?.verified ? "VERIFIED" : "PENDING"}
+              {profile?.verified ? dict.common.verified : dict.common.pending}
             </Badge>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Dashboard navigation">
+        <nav className="flex-1 space-y-1 p-3" aria-label={dict.nav.dashboardNavAria}>
           {sidebar.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(pathname, item);
@@ -189,7 +243,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
@@ -203,26 +257,31 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
             onClick={handleSignOut}
           >
             <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Sign Out
+            {dict.nav.signOut}
           </Button>
         </div>
       </aside>
 
       {/* Main Operational Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-        <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
-          <div className="flex items-center gap-2 lg:hidden">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand font-mono text-xs font-bold text-white">
-              PR
+      <div className="flex min-w-0 max-w-full flex-1 flex-col pb-20 lg:pb-0">
+        <header className="flex h-16 min-w-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-2 lg:hidden">
+            <PanganRescueMark size="sm" />
+            <span className="truncate text-sm font-bold tracking-tight text-ink-primary">
+              PanganRescue
             </span>
-            <span className="text-sm font-bold tracking-tight">PanganRescue</span>
+          </Link>
+          <div className="hidden min-w-0 items-center gap-2 text-xs text-ink-secondary lg:flex">
+            <ShieldCheck
+              className="h-4 w-4 shrink-0 text-brand"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="truncate">{dict.nav.consoleBanner}</span>
           </div>
-          <div className="hidden items-center gap-2 text-xs text-ink-secondary lg:flex">
-            <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-            <span>Operational Console — Strict RLS &amp; Expiry Enforcement Active</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden font-mono text-xs text-ink-secondary sm:inline-block">
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle />
+            <span className="hidden max-w-[180px] truncate font-mono text-xs text-ink-secondary md:inline-block">
               {email ?? "authenticated"}
             </span>
             <Button
@@ -230,7 +289,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               variant="outline"
               size="icon"
               className="lg:hidden"
-              aria-label="Sign out"
+              aria-label={dict.nav.signOut}
               onClick={handleSignOut}
             >
               <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -238,16 +297,18 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-clip p-4 sm:p-6">
+          {children}
+        </main>
       </div>
 
       {/* Mobile Fixed Bottom Navigation (Max 4 items, >=44px touch targets) */}
       <nav
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-surface lg:hidden",
+          "fixed inset-x-0 bottom-0 z-30 grid w-full max-w-full border-t border-border bg-surface lg:hidden",
           mobile.length === 3 ? "grid-cols-3" : "grid-cols-4",
         )}
-        aria-label="Mobile dashboard navigation"
+        aria-label={dict.nav.mobileNavAria}
       >
         {mobile.map((item) => {
           const Icon = item.icon;
@@ -257,12 +318,12 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               key={item.href}
               href={item.href}
               className={cn(
-                "flex min-h-[52px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium",
+                "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 px-1.5 text-[11px] font-medium",
                 active ? "text-brand" : "text-ink-secondary",
               )}
             >
-              <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{item.mobileLabel}</span>
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="max-w-full truncate">{item.mobileLabel}</span>
             </Link>
           );
         })}

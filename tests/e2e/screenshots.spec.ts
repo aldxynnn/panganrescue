@@ -1,0 +1,92 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const SCREENSHOT_DIR = path.resolve(process.cwd(), "docs", "screenshots");
+
+test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
+  test.beforeAll(() => {
+    fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  });
+
+  test("captures landing, rescue-map-desktop, impact-dashboard, and rescue-mobile", async ({
+    browser,
+  }) => {
+    // 1. Landing Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO corridor tiles)
+    const desktopCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+    });
+    const desktopPage = await desktopCtx.newPage();
+    await desktopPage.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(
+      desktopPage.locator('[data-testid="rescue-map-region"] canvas').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await Promise.race([
+      desktopPage.waitForLoadState("networkidle"),
+      desktopPage.waitForTimeout(5000),
+    ]);
+    await desktopPage.evaluate(() => document.fonts.ready);
+    await desktopPage.waitForTimeout(2000);
+    await desktopPage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "landing-desktop.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+
+    // 2. Rescue Map Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO tiles)
+    await desktopPage.goto("/rescue", { waitUntil: "domcontentloaded" });
+    await expect(
+      desktopPage.locator('[data-testid="rescue-map-region"] canvas').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await Promise.race([
+      desktopPage.waitForLoadState("networkidle"),
+      desktopPage.waitForTimeout(5000),
+    ]);
+    await desktopPage.waitForTimeout(2000);
+    await desktopPage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "rescue-map-desktop.png"),
+      fullPage: false,
+      animations: "disabled",
+    });
+
+    // 3. Impact Dashboard (1440x900 @ 2x)
+    await desktopPage.goto("/impact", { waitUntil: "networkidle" });
+    await expect(desktopPage.locator("svg.recharts-surface").first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await desktopPage.waitForTimeout(800);
+    await desktopPage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "impact-dashboard.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+    await desktopCtx.close();
+
+    // 4. Rescue Mobile (390x844 @ 2x with real map tiles)
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+    });
+    const mobilePage = await mobileCtx.newPage();
+    await mobilePage.goto("/rescue", { waitUntil: "domcontentloaded" });
+    await expect(
+      mobilePage.locator('[data-testid="rescue-map-region"] canvas').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await Promise.race([
+      mobilePage.waitForLoadState("networkidle"),
+      mobilePage.waitForTimeout(5000),
+    ]);
+    await mobilePage.waitForTimeout(2000);
+    await mobilePage
+      .getByTestId("mobile-view-toggle")
+      .evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await mobilePage.waitForTimeout(400);
+    await mobilePage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "rescue-mobile.png"),
+      fullPage: false,
+      animations: "disabled",
+    });
+    await mobileCtx.close();
+  });
+});

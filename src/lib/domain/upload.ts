@@ -95,6 +95,56 @@ export function verifyImageMagicBytes(bytes: Uint8Array, mimeType: AllowedImageM
 }
 
 const SAFE_SEGMENT_PATTERN = /^[a-zA-Z0-9_-]{8,64}$/;
+const STORAGE_PUBLIC_PATH_PREFIX = "/storage/v1/object/public/listing-images/";
+
+/**
+ * Validates that an image URL points to the PanganRescue Supabase Storage
+ * `listing-images` public bucket (never `javascript:`, `data:`, or arbitrary hosts).
+ */
+export function isTrustedStorageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  if (!parsed.pathname.startsWith(STORAGE_PUBLIC_PATH_PREFIX)) {
+    return false;
+  }
+
+  if (parsed.protocol === "https:") {
+    if (parsed.hostname.endsWith(".supabase.co")) {
+      return true;
+    }
+    const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (configuredUrl) {
+      try {
+        const configuredParsed = new URL(configuredUrl);
+        if (parsed.hostname === configuredParsed.hostname) {
+          return true;
+        }
+      } catch {
+        // Ignore invalid configured URL
+      }
+    }
+    return false;
+  }
+
+  if (
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost")
+  ) {
+    return true;
+  }
+
+  return false;
+}
 
 export function buildSafeListingImagePath(
   userId: string,

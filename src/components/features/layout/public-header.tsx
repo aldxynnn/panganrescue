@@ -1,6 +1,11 @@
+"use client";
+
 import { ArrowRight, BarChart3, MapPin } from "lucide-react";
 import Link from "next/link";
+import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
+import { LanguageToggle } from "@/components/features/layout/language-toggle";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 interface PublicHeaderProps {
@@ -8,46 +13,39 @@ interface PublicHeaderProps {
   isAuthenticated?: boolean;
 }
 
-const NAV_LINKS = [
-  { href: "/rescue", label: "Live Map", icon: MapPin },
-  { href: "/impact", label: "Live Impact", icon: BarChart3 },
-] as const;
-
 export function PublicHeader({ activePath, isAuthenticated = false }: PublicHeaderProps) {
+  const { dict } = useI18n();
+
+  const navLinks = [
+    { href: "/rescue", label: dict.nav.liveMap, icon: MapPin },
+    { href: "/impact", label: dict.nav.liveImpact, icon: BarChart3 },
+  ] as const;
+
   return (
-    <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand font-mono text-sm font-bold text-white">
-              PR
-            </span>
-            <div>
-              <span className="text-base font-bold tracking-tight text-ink-primary">
-                PanganRescue
-              </span>
-              <span className="ml-2 hidden rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-secondary sm:inline-block">
-                ID-CORRIDOR
-              </span>
-            </div>
+    <header className="w-full max-w-full border-b border-border bg-surface">
+      <div className="mx-auto flex w-full min-w-0 max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="flex min-w-0 items-center gap-4 lg:gap-6">
+          <Link href="/" className="min-w-0">
+            <PanganRescueLogo size="md" showTag tagLabel={dict.common.corridorTag} />
           </Link>
 
-          <nav className="hidden items-center gap-1 sm:flex" aria-label="Public navigation">
-            {NAV_LINKS.map((item) => {
+          <nav className="hidden items-center gap-1 md:flex" aria-label={dict.nav.publicNavAria}>
+            {navLinks.map((item) => {
               const Icon = item.icon;
               const isActive = activePath === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors",
+                    "inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-brand-mint text-brand font-semibold"
                       : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   {item.label}
                 </Link>
               );
@@ -55,51 +53,62 @@ export function PublicHeader({ activePath, isAuthenticated = false }: PublicHead
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 sm:hidden">
-            {NAV_LINKS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activePath === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "inline-flex min-h-[44px] items-center gap-1 rounded-md px-2.5 text-xs font-medium",
-                    isActive
-                      ? "bg-brand-mint text-brand font-semibold"
-                      : "text-ink-secondary hover:bg-subtle",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <LanguageToggle />
 
           {isAuthenticated ? (
             <Button asChild size="sm">
               <Link href="/dashboard">
-                Console
+                {dict.nav.console}
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </Button>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/login">Sign In</Link>
+              <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3">
+                <Link href="/login">{dict.nav.signIn}</Link>
               </Button>
-              <Button asChild size="sm">
+              <Button asChild size="sm" className="px-2.5 sm:px-3">
                 <Link href="/register">
-                  Join Dispatch
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  {dict.nav.joinDispatch}
+                  <ArrowRight
+                    className="hidden h-3.5 w-3.5 sm:inline-block"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </Link>
               </Button>
             </>
           )}
         </div>
       </div>
+
+      {/* Mobile & small-tablet secondary nav strip to prevent header crowding */}
+      <nav
+        className="flex items-center gap-1.5 border-t border-border/70 bg-canvas/60 px-3 py-1.5 md:hidden"
+        aria-label={dict.nav.publicNavAria}
+      >
+        {navLinks.map((item) => {
+          const Icon = item.icon;
+          const isActive = activePath === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+                isActive
+                  ? "bg-brand-mint text-brand font-semibold"
+                  : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

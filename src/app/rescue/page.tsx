@@ -43,9 +43,9 @@ export default async function PublicRescuePage() {
   const userRole = await getOptionalViewerRole();
 
   return (
-    <div className="min-h-screen bg-canvas text-ink-primary">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/rescue" isAuthenticated={userRole !== null} />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6">
         <RescueWorkspace mode="public" userRole={userRole} />
       </main>
     </div>

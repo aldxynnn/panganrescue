@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { normalizeHandoverCode } from "@/lib/domain/handover";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 interface DetectedBarcode {
   rawValue?: string;
@@ -37,6 +38,7 @@ interface QrScannerInputProps {
 }
 
 export function QrScannerInput({ id, value, onChange, disabled = false }: QrScannerInputProps) {
+  const { dict } = useI18n();
   const [scanning, setScanning] = useState(false);
   const [cameraMessage, setCameraMessage] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -67,14 +69,12 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
     setCameraMessage(null);
     const Detector = getBarcodeDetectorCtor();
     if (!Detector) {
-      setCameraMessage(
-        "Live QR scanning is unavailable in this browser. Enter the handover code printed by the donor below.",
-      );
+      setCameraMessage(dict.qr.cameraUnavailable);
       return;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraMessage("Camera access is not available on this device. Enter the code manually.");
+      setCameraMessage(dict.qr.noDeviceCamera);
       return;
     }
 
@@ -122,23 +122,21 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
       });
     } catch {
       stopCamera();
-      setCameraMessage(
-        "Camera permission was denied or unavailable. Enter the PR-XXXXXX handover code manually.",
-      );
+      setCameraMessage(dict.qr.cameraDenied);
     }
   }
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={id} className="flex items-center gap-1.5">
           <QrCode className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-          Handover Verification Code
+          {dict.qr.scannerLabel}
         </Label>
         {scanning ? (
           <Button type="button" variant="outline" size="sm" onClick={stopCamera}>
             <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            Stop Camera
+            {dict.qr.stopCamera}
           </Button>
         ) : (
           <Button
@@ -149,7 +147,7 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
             disabled={disabled}
           >
             <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            Scan QR
+            {dict.qr.scanQr}
           </Button>
         )}
       </div>
@@ -161,10 +159,10 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
             playsInline
             muted
             className="aspect-video w-full object-cover"
-            aria-label="QR code camera scanner"
+            aria-label={dict.qr.scannerLabel}
           />
           <p className="bg-surface px-3 py-2 text-xs text-ink-secondary">
-            Point the rear camera at the donor handover QR code.
+            {dict.qr.scannerGuidance}
           </p>
         </div>
       ) : null}
@@ -173,13 +171,13 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value.toUpperCase())}
-        placeholder="PR-A1B2C3 or 6-char code"
+        placeholder={dict.qr.scannerPlaceholder}
         disabled={disabled}
         className="font-mono uppercase tracking-wider"
         autoComplete="off"
       />
 
-      {cameraMessage ? <p className="text-xs text-status-urgent">{cameraMessage}</p> : null}
+      {cameraMessage ? <p className="text-xs text-status-urgentInk">{cameraMessage}</p> : null}
     </div>
   );
 }

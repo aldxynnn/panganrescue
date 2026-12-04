@@ -3,10 +3,12 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Crosshair, Loader2 } from "lucide-react";
 import {
+  LngLatBounds,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
   Popup,
+  setWorkerUrl,
   type GeoJSONSource,
   type StyleSpecification,
 } from "maplibre-gl";
@@ -18,6 +20,8 @@ import {
   formatDistanceKm,
   type GeoCoordinate,
 } from "@/lib/domain/matching";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { Dictionary } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 import type { NearbySurplusListing } from "@/services/matching";
 import type { VisualUrgency } from "@/types/database";
@@ -60,13 +64,6 @@ const URGENCY_HEX: Readonly<Record<VisualUrgency, string>> = {
   expired: "#6B7280",
 };
 
-const URGENCY_LABEL: Readonly<Record<VisualUrgency, string>> = {
-  ok: "FRESH >4H",
-  urgent: "URGENT 2-4H",
-  critical: "CRITICAL <2H",
-  expired: "EXPIRED",
-};
-
 function getZoomForRadiusKm(radiusKm: number): number {
   if (radiusKm <= 3) return 13.2;
   if (radiusKm <= 5) return 12.5;
@@ -75,17 +72,17 @@ function getZoomForRadiusKm(radiusKm: number): number {
   return 10.4;
 }
 
-function buildPopupElement(listing: NearbySurplusListing): HTMLDivElement {
+function buildPopupElement(listing: NearbySurplusListing, dict: Dictionary): HTMLDivElement {
   const wrapper = document.createElement("div");
-  wrapper.className = "min-w-[210px] max-w-[250px] space-y-1.5";
+  wrapper.className = "min-w-[180px] max-w-[220px] space-y-1.5";
 
   const topRow = document.createElement("div");
-  topRow.className = "flex items-center justify-between gap-2";
+  topRow.className = "flex items-center justify-between gap-2 pr-6";
 
   const statusTag = document.createElement("span");
   statusTag.className = "font-mono text-[10px] font-semibold uppercase tracking-wide";
   statusTag.style.color = URGENCY_HEX[listing.visual_urgency];
-  statusTag.textContent = URGENCY_LABEL[listing.visual_urgency];
+  statusTag.textContent = dict.rescue.popupUrgency[listing.visual_urgency];
   topRow.appendChild(statusTag);
 
   if (listing.distance_km !== null) {
@@ -108,7 +105,7 @@ function buildPopupElement(listing: NearbySurplusListing): HTMLDivElement {
 
   const metricsEl = document.createElement("p");
   metricsEl.className = "font-mono text-[11px] font-medium text-[#0F5132]";
-  metricsEl.textContent = `${listing.quantity_portions} portions (${listing.weight_kg.toFixed(1)} kg)`;
+  metricsEl.textContent = `${listing.quantity_portions} ${dict.common.portionsUnit} (${listing.weight_kg.toFixed(1)} kg)`;
   wrapper.appendChild(metricsEl);
 
   return wrapper;
@@ -155,14 +152,120 @@ function ensureRadiusOverlay(map: MapLibreMap, center: GeoCoordinate, radiusKm: 
   });
 }
 
+/**
+ * Separates clustered markers in screen space (preview mode) so pins never visually overlap
+ * at wide corridor zoom levels while snapping back to exact coordinates when zoomed in.
+ */
+function applyMarkerAntiCollisionOffsets(
+  map: MapLibreMap,
+  store: Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>,
+): void {
+  const entries = Array.from(store.values());
+  if (entries.length <= 1) {
+    for (const entry of entries) {
+      entry.marker.setOffset([0, 0]);
+    }
+    return;
+  }
+
+  const placed: Array<{ x: number; y: number }> = [];
+  const minDx = 54;
+  const minDy = 30;
+
+  for (const entry of entries) {
+    const lngLat = entry.marker.getLngLat();
+    const base = map.project([lngLat.lng, lngLat.lat]);
+    let offsetX = 0;
+    let offsetY = 0;
+
+    const collides = (cx: number, cy: number) =>
+      placed.some((p) => Math.abs(p.x - cx) < minDx && Math.abs(p.y - cy) < minDy);
+
+    if (collides(base.x, base.y)) {
+      const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
+        [0, -32],
+        [56, 0],
+        [0, 32],
+        [-56, 0],
+        [46, -30],
+        [-46, -30],
+        [46, 30],
+        [-46, 30],
+        [0, -64],
+        [0, 64],
+        [84, -20],
+        [-84, 20],
+      ];
+
+      for (const [dx, dy] of candidateOffsets) {
+        if (!collides(base.x + dx, base.y + dy)) {
+          offsetX = dx;
+          offsetY = dy;
+          break;
+        }
+      }
+    }
+
+    entry.marker.setOffset([offsetX, offsetY]);
+    placed.push({ x: base.x + offsetX, y: base.y + offsetY });
+  }
+}
+
+function fitMapToListings(
+  map: MapLibreMap,
+  listings: readonly NearbySurplusListing[],
+  fallbackCenter: GeoCoordinate,
+  duration: number,
+): void {
+  const validPoints = listings.filter(
+    (item): item is NearbySurplusListing & { latitude: number; longitude: number } =>
+      item.latitude !== null && item.longitude !== null,
+  );
+
+  if (validPoints.length === 0) {
+    map.flyTo({
+      center: [fallbackCenter.longitude, fallbackCenter.latitude],
+      zoom: 11.2,
+      duration,
+      essential: true,
+    });
+    return;
+  }
+
+  if (validPoints.length === 1) {
+    const only = validPoints[0]!;
+    map.flyTo({
+      center: [only.longitude, only.latitude],
+      zoom: 13.0,
+      duration,
+      essential: true,
+    });
+    return;
+  }
+
+  const bounds = new LngLatBounds();
+  for (const item of validPoints) {
+    bounds.extend([item.longitude, item.latitude]);
+  }
+
+  map.fitBounds(bounds, {
+    padding: { top: 64, right: 64, bottom: 64, left: 64 },
+    maxZoom: 12.6,
+    duration,
+    essential: true,
+  });
+}
+
 export interface RescueMapProps {
   listings: readonly NearbySurplusListing[];
   center: GeoCoordinate;
   radiusKm: number;
   selectedListingId: string | null;
   onSelectListing: (listingId: string) => void;
-  onCenterChange: (center: GeoCoordinate, label?: string) => void;
-  onRadiusChange: (radiusKm: number) => void;
+  onCenterChange?: (center: GeoCoordinate, label?: string) => void;
+  onRadiusChange?: (radiusKm: number) => void;
+  mode?: "full" | "preview";
+  fitBoundsKey?: string;
   className?: string;
 }
 
@@ -174,16 +277,22 @@ export function RescueMap({
   onSelectListing,
   onCenterChange,
   onRadiusChange,
+  mode = "full",
+  fitBoundsKey,
   className,
 }: RescueMapProps) {
+  const { locale, dict } = useI18n();
+  const isPreview = mode === "preview";
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<
-    Map<string, { marker: Marker; popup: Popup; button: HTMLButtonElement }>
+    Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>
   >(new Map());
   const centerMarkerRef = useRef<Marker | null>(null);
   const fallbackAppliedRef = useRef(false);
   const onSelectListingRef = useRef(onSelectListing);
+  const listingsRef = useRef(listings);
+  const centerRef = useRef(center);
 
   const [isLocating, setIsLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -193,6 +302,14 @@ export function RescueMap({
     onSelectListingRef.current = onSelectListing;
   }, [onSelectListing]);
 
+  useEffect(() => {
+    listingsRef.current = listings;
+  }, [listings]);
+
+  useEffect(() => {
+    centerRef.current = center;
+  }, [center]);
+
   // Initialize MapLibre GL map once
   useEffect(() => {
     const container = containerRef.current;
@@ -200,11 +317,13 @@ export function RescueMap({
       return;
     }
 
+    setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
+
     const map = new MapLibreMap({
       container,
       style: OPENFREEMAP_POSITRON_STYLE,
       center: [center.longitude, center.latitude],
-      zoom: getZoomForRadiusKm(radiusKm),
+      zoom: isPreview ? 10.5 : getZoomForRadiusKm(radiusKm),
       attributionControl: { compact: true },
     });
 
@@ -212,12 +331,26 @@ export function RescueMap({
 
     map.on("load", () => {
       setMapReady(true);
-      ensureRadiusOverlay(map, center, radiusKm);
+      if (isPreview) {
+        fitMapToListings(map, listingsRef.current, centerRef.current, 0);
+        applyMarkerAntiCollisionOffsets(map, markersRef.current);
+      } else {
+        ensureRadiusOverlay(map, centerRef.current, radiusKm);
+      }
     });
 
-    map.on("styledata", () => {
-      ensureRadiusOverlay(map, center, radiusKm);
-    });
+    if (!isPreview) {
+      map.on("styledata", () => {
+        ensureRadiusOverlay(map, centerRef.current, radiusKm);
+      });
+    } else {
+      map.on("zoomend", () => {
+        applyMarkerAntiCollisionOffsets(map, markersRef.current);
+      });
+      map.on("moveend", () => {
+        applyMarkerAntiCollisionOffsets(map, markersRef.current);
+      });
+    }
 
     map.on("error", () => {
       if (!fallbackAppliedRef.current) {
@@ -228,10 +361,22 @@ export function RescueMap({
 
     mapRef.current = map;
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        map.resize();
+        if (isPreview) {
+          applyMarkerAntiCollisionOffsets(map, markersRef.current);
+        }
+      });
+      resizeObserver.observe(container);
+    }
+
     const markerStore = markersRef.current;
     return () => {
+      resizeObserver?.disconnect();
       for (const entry of markerStore.values()) {
-        entry.popup.remove();
+        entry.popup?.remove();
         entry.marker.remove();
       }
       markerStore.clear();
@@ -248,10 +393,10 @@ export function RescueMap({
   const centerLat = center.latitude;
   const centerLng = center.longitude;
 
-  // Update center marker, radius overlay, and smooth camera viewport when center or radius changes
+  // Full mode: update center marker, radius overlay, and smooth camera viewport when center or radius changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) {
+    if (!map || isPreview) {
       return;
     }
 
@@ -260,12 +405,13 @@ export function RescueMap({
     if (!centerMarkerRef.current) {
       const originEl = document.createElement("div");
       originEl.className = "h-3.5 w-3.5 rounded-full border-2 border-white bg-[#0F5132] shadow-sm";
-      originEl.title = "Search origin";
+      originEl.title = dict.rescue.searchOriginTitle;
       centerMarkerRef.current = new Marker({ element: originEl })
         .setLngLat([centerLng, centerLat])
         .addTo(map);
     } else {
       centerMarkerRef.current.setLngLat([centerLng, centerLat]);
+      centerMarkerRef.current.getElement().title = dict.rescue.searchOriginTitle;
     }
 
     if (mapReady) {
@@ -278,7 +424,17 @@ export function RescueMap({
       duration: 600,
       essential: true,
     });
-  }, [centerLat, centerLng, radiusKm, mapReady]);
+  }, [isPreview, centerLat, centerLng, radiusKm, mapReady, dict.rescue.searchOriginTitle]);
+
+  // Preview mode: auto-fit bounds cleanly whenever the corridor filter or visible listing set changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isPreview) {
+      return;
+    }
+
+    fitMapToListings(map, listings, { latitude: centerLat, longitude: centerLng }, 600);
+  }, [isPreview, fitBoundsKey, listings, centerLat, centerLng]);
 
   // Synchronize listing pins and popups
   useEffect(() => {
@@ -289,7 +445,7 @@ export function RescueMap({
 
     const store = markersRef.current;
     for (const entry of store.values()) {
-      entry.popup.remove();
+      entry.popup?.remove();
       entry.marker.remove();
     }
     store.clear();
@@ -304,11 +460,17 @@ export function RescueMap({
 
       const button = document.createElement("button");
       button.type = "button";
-      button.setAttribute("aria-label", `${listing.title}, ${listing.quantity_portions} portions`);
+      button.setAttribute(
+        "aria-label",
+        `${listing.title}, ${listing.quantity_portions} ${dict.common.portionsUnit}`,
+      );
+      button.setAttribute("aria-pressed", String(isSelected));
       button.className = cn(
-        "flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold transition-transform cursor-pointer",
+        "flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold transition-all duration-200 cursor-pointer shadow-sm",
         listing.visual_urgency === "critical" && "pr-pin-critical",
-        isSelected ? "scale-110 z-20" : "hover:scale-105 z-10",
+        isSelected
+          ? "scale-110 z-20 ring-2 ring-[#0F5132]/30 ring-offset-1"
+          : "hover:scale-105 z-10",
       );
       button.style.backgroundColor = isSelected ? color : "#FFFFFF";
       button.style.borderColor = color;
@@ -323,30 +485,43 @@ export function RescueMap({
       label.textContent = `${listing.quantity_portions}p`;
       button.appendChild(label);
 
-      const popup = new Popup({
-        offset: 18,
-        closeButton: true,
-        closeOnClick: false,
-      }).setDOMContent(buildPopupElement(listing));
+      const popup = isPreview
+        ? null
+        : new Popup({
+            offset: 18,
+            maxWidth: "230px",
+            closeButton: true,
+            closeOnClick: false,
+            focusAfterOpen: false,
+          }).setDOMContent(buildPopupElement(listing, dict));
 
       button.addEventListener("click", (event) => {
         event.stopPropagation();
         onSelectListingRef.current(listing.id);
       });
 
-      const marker = new Marker({ element: button, anchor: "center" })
-        .setLngLat([listing.longitude, listing.latitude])
-        .setPopup(popup)
-        .addTo(map);
+      const marker = new Marker({ element: button, anchor: "center" }).setLngLat([
+        listing.longitude,
+        listing.latitude,
+      ]);
 
+      if (popup) {
+        marker.setPopup(popup);
+      }
+
+      marker.addTo(map);
       store.set(listing.id, { marker, popup, button });
     }
-  }, [listings, selectedListingId]);
 
-  // Bidirectional sync: pan to selected listing and open its popup
+    if (isPreview) {
+      applyMarkerAntiCollisionOffsets(map, store);
+    }
+  }, [listings, selectedListingId, locale, dict, isPreview]);
+
+  // Bidirectional sync: in full mode pan to selected listing and open its popup
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedListingId) {
+    if (!map || !selectedListingId || isPreview) {
       return;
     }
 
@@ -358,18 +533,21 @@ export function RescueMap({
           center: [lngLat.lng, lngLat.lat],
           duration: 450,
         });
-        if (!entry.popup.isOpen()) {
+        if (entry.popup && !entry.popup.isOpen()) {
           entry.marker.togglePopup();
         }
-      } else if (entry.popup.isOpen()) {
+      } else if (entry.popup?.isOpen()) {
         entry.popup.remove();
       }
     }
-  }, [selectedListingId]);
+  }, [selectedListingId, isPreview]);
 
   function handleNearMe() {
+    if (!onCenterChange) {
+      return;
+    }
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-      setGeoError("Browser geolocation is unavailable on this device.");
+      setGeoError(dict.rescue.geoUnavailable);
       return;
     }
 
@@ -384,15 +562,13 @@ export function RescueMap({
             latitude: Number(position.coords.latitude.toFixed(5)),
             longitude: Number(position.coords.longitude.toFixed(5)),
           },
-          "Current Location",
+          dict.rescue.currentLocationLabel,
         );
       },
       (err) => {
         setIsLocating(false);
         setGeoError(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Select a city hub or enable GPS."
-            : "Unable to determine your GPS position right now.",
+          err.code === err.PERMISSION_DENIED ? dict.rescue.geoDenied : dict.rescue.geoFailed,
         );
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 },
@@ -402,108 +578,142 @@ export function RescueMap({
   return (
     <div
       className={cn(
-        "relative h-full min-h-[380px] w-full overflow-hidden rounded-lg border border-border bg-subtle",
+        "flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden bg-surface",
+        isPreview ? "min-h-[320px]" : "min-h-[420px] rounded-lg border border-border",
         className,
       )}
     >
-      <div ref={containerRef} className="h-full w-full" aria-label="Interactive surplus map" />
-
-      {/* Top Overlay Controls: Corridor Presets, Near Me & PostGIS Radius */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start justify-between gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface/95 p-1.5">
-          <button
-            type="button"
-            onClick={handleNearMe}
-            disabled={isLocating}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-brand bg-brand px-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
-          >
-            {isLocating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            )}
-            Near Me
-          </button>
-
-          {CORRIDOR_PRESETS.map((preset) => {
-            const isActive =
-              Math.abs(center.latitude - preset.latitude) < 0.01 &&
-              Math.abs(center.longitude - preset.longitude) < 0.01;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  setGeoError(null);
-                  onCenterChange(
-                    { latitude: preset.latitude, longitude: preset.longitude },
-                    preset.label,
-                  );
-                }}
-                className={cn(
-                  "min-h-[36px] rounded-md border px-2.5 text-xs font-medium transition-colors",
-                  isActive
-                    ? "border-brand bg-brand-mint text-brand font-semibold"
-                    : "border-border bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary",
-                )}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* PostGIS Radius Selector */}
-        <div
-          className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-surface/95 p-1.5"
-          role="group"
-          aria-label="Search radius in kilometers"
-        >
-          <span className="px-1.5 font-mono text-[10px] font-semibold uppercase text-ink-secondary">
-            Radius
-          </span>
-          {RADIUS_OPTIONS_KM.map((option) => (
+      {/* Docked Map Toolbar (Full Mode Only) */}
+      {!isPreview ? (
+        <div className="shrink-0 space-y-2 border-b border-border bg-surface p-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
-              key={option}
               type="button"
-              onClick={() => onRadiusChange(option)}
-              className={cn(
-                "min-h-[36px] rounded-md px-2.5 font-mono text-xs font-semibold transition-colors",
-                radiusKm === option
-                  ? "bg-brand text-white"
-                  : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
-              )}
+              onClick={handleNearMe}
+              disabled={isLocating}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand bg-brand px-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
             >
-              {option} km
+              {isLocating ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              {dict.rescue.nearMe}
             </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Geolocation Error Banner */}
-      {geoError ? (
-        <div
-          role="status"
-          className="absolute bottom-12 left-3 right-3 z-10 rounded-md border border-status-urgent/40 bg-amber-50 px-3 py-2 text-xs text-ink-primary sm:right-auto sm:max-w-sm"
-        >
-          {geoError}
+            {CORRIDOR_PRESETS.map((preset) => {
+              const isActive =
+                Math.abs(center.latitude - preset.latitude) < 0.01 &&
+                Math.abs(center.longitude - preset.longitude) < 0.01;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setGeoError(null);
+                    onCenterChange?.(
+                      { latitude: preset.latitude, longitude: preset.longitude },
+                      preset.label,
+                    );
+                  }}
+                  className={cn(
+                    "min-h-[36px] shrink-0 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors",
+                    isActive
+                      ? "border-brand bg-brand-mint text-brand font-semibold"
+                      : "border-border bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary",
+                  )}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              className="flex min-w-0 flex-wrap items-center gap-1"
+              role="group"
+              aria-label={dict.rescue.radiusGroupAria}
+            >
+              <span className="px-1 font-mono text-[10px] font-semibold uppercase text-ink-secondary">
+                {dict.rescue.radiusLabel}
+              </span>
+              {RADIUS_OPTIONS_KM.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={radiusKm === option}
+                  onClick={() => onRadiusChange?.(option)}
+                  className={cn(
+                    "min-h-[32px] whitespace-nowrap rounded-md px-2 font-mono text-xs font-semibold transition-colors",
+                    radiusKm === option
+                      ? "bg-brand text-white"
+                      : "border border-border bg-subtle/60 text-ink-secondary hover:bg-subtle hover:text-ink-primary",
+                  )}
+                >
+                  {option} km
+                </button>
+              ))}
+            </div>
+
+            <div className="hidden items-center gap-2.5 font-mono text-[10px] text-ink-secondary sm:flex">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-status-critical" aria-hidden="true" />
+                &lt;2h
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-status-urgent" aria-hidden="true" />
+                2-4h
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
+                &gt;4h
+              </span>
+            </div>
+          </div>
         </div>
       ) : null}
 
-      {/* Bottom-Left Urgency Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-3 rounded-md border border-border bg-surface/95 px-3 py-1.5 font-mono text-[11px] text-ink-secondary sm:flex">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-status-critical" aria-hidden="true" />
-          &lt;2h
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-status-urgent" aria-hidden="true" />
-          2-4h
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-status-ok" aria-hidden="true" />
-          &gt;4h
-        </span>
+      {/* Unobstructed MapLibre Canvas */}
+      <div className="relative min-h-[300px] w-full min-w-0 max-w-full flex-1 overflow-hidden bg-subtle">
+        <div
+          ref={containerRef}
+          data-testid="rescue-map-region"
+          className="h-full w-full"
+          role="region"
+          aria-label={dict.rescue.interactiveMapAria}
+        />
+
+        {isPreview ? (
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 hidden items-center gap-2.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-[10px] text-ink-secondary sm:flex">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-status-critical" aria-hidden="true" />
+              &lt;2h
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-status-urgent" aria-hidden="true" />
+              2-4h
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
+              &gt;4h
+            </span>
+          </div>
+        ) : null}
+
+        {!isPreview && geoError ? (
+          <div
+            role="status"
+            className="absolute bottom-10 left-3 right-3 z-10 rounded-md border border-status-urgent/40 bg-status-urgentTint px-3 py-2 text-xs text-status-urgentInk sm:right-auto sm:max-w-sm"
+          >
+            {geoError}
+          </div>
+        ) : null}
       </div>
     </div>
   );

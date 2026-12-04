@@ -11,6 +11,9 @@ export interface SupabasePublicEnv {
 }
 
 export function isSupabaseConfigured(): boolean {
+  if (process.env.PANGANRESCUE_FORCE_DEMO === "true") {
+    return false;
+  }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) {

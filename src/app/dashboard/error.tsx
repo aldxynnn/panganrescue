@@ -1,6 +1,7 @@
 "use client";
 
 import { OperationalErrorState } from "@/components/features/states/async-states";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export default function DashboardError({
   error,
@@ -9,11 +10,13 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { dict } = useI18n();
+
   return (
     <div className="py-6">
       <OperationalErrorState
-        title="Dashboard data stream interrupted"
-        message={error.message || "Unable to fetch dashboard operations data."}
+        title={dict.dashboard.errorTitle}
+        message={error.message || dict.dashboard.errorFallback}
         onRetry={reset}
       />
     </div>

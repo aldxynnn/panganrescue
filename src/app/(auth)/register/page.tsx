@@ -13,56 +13,49 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
+import { LanguageToggle } from "@/components/features/layout/language-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { ORGANIZATION_TYPES, registerSchema, type RegisterInput } from "@/lib/validators/auth";
-import type { OrganizationType, PublicSignupRole } from "@/types/database";
-
-const ROLE_OPTIONS: ReadonlyArray<{
-  value: PublicSignupRole;
-  label: string;
-  description: string;
-  icon: typeof UtensilsCrossed;
-}> = [
-  {
-    value: "donor",
-    label: "Donor",
-    description: "Hotels, bakeries, restaurants & supermarkets",
-    icon: UtensilsCrossed,
-  },
-  {
-    value: "recipient",
-    label: "Recipient",
-    description: "Street outreach, food banks & orphanages",
-    icon: CheckCircle2,
-  },
-  {
-    value: "courier",
-    label: "Courier",
-    description: "Volunteer riders & cold-chain transport",
-    icon: Truck,
-  },
-];
-
-const ORG_TYPE_LABELS: Record<OrganizationType, string> = {
-  hotel: "Hotel / Hospitality Kitchen",
-  bakery: "Bakery / Pastry Shop",
-  restaurant: "Restaurant / Catering",
-  supermarket: "Supermarket / Fresh Market",
-  orphanage: "Orphanage (Panti Asuhan)",
-  food_bank: "Food Bank / Distribution Hub",
-  street_outreach: "Street-Outreach Volunteer Team",
-  individual: "Individual Volunteer / Rider",
-};
+import type { PublicSignupRole } from "@/types/database";
 
 export default function RegisterPage() {
+  const { dict } = useI18n();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
+
+  const roleOptions: ReadonlyArray<{
+    value: PublicSignupRole;
+    label: string;
+    description: string;
+    icon: typeof UtensilsCrossed;
+  }> = [
+    {
+      value: "donor",
+      label: dict.auth.roles.donor.label,
+      description: dict.auth.roles.donor.description,
+      icon: UtensilsCrossed,
+    },
+    {
+      value: "recipient",
+      label: dict.auth.roles.recipient.label,
+      description: dict.auth.roles.recipient.description,
+      icon: CheckCircle2,
+    },
+    {
+      value: "courier",
+      label: dict.auth.roles.courier.label,
+      description: dict.auth.roles.courier.description,
+      icon: Truck,
+    },
+  ];
 
   const {
     register,
@@ -119,57 +112,55 @@ export default function RegisterPage() {
 
       setConfirmationSent(true);
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : "Unable to connect to Supabase registration service.",
-      );
+      setServerError(err instanceof Error ? err.message : dict.auth.connectErrorRegister);
     }
   }
 
   return (
-    <div className="min-h-screen bg-canvas px-4 py-10 sm:px-6">
-      <div className="mx-auto max-w-xl space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full min-w-0 max-w-xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/"
             className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink-primary"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Back to Dispatch Feed
+            <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{dict.auth.backToFeed}</span>
           </Link>
-          <span className="font-mono text-xs font-semibold text-brand">PANGANRESCUE</span>
+          <div className="flex items-center gap-2.5">
+            <LanguageToggle />
+            <Link href="/" className="hidden sm:inline-flex">
+              <PanganRescueLogo size="sm" />
+            </Link>
+          </div>
         </div>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/20 bg-brand-mint px-2.5 py-0.5 text-xs font-semibold text-brand">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Partner & Volunteer Onboarding
+              {dict.auth.registerBadge}
             </div>
-            <CardTitle className="text-xl">Create your PanganRescue account</CardTitle>
-            <CardDescription>
-              Every organization profile starts unverified until safety & identity checks complete.
-            </CardDescription>
+            <CardTitle className="text-xl">{dict.auth.registerTitle}</CardTitle>
+            <CardDescription>{dict.auth.registerSubtitle}</CardDescription>
           </CardHeader>
 
           <CardContent>
             {confirmationSent ? (
               <div className="space-y-4 rounded-lg border border-brand/30 bg-brand-mint p-5">
-                <h2 className="text-base font-semibold text-brand">
-                  Verify your email to activate access
-                </h2>
+                <h2 className="text-base font-semibold text-brand">{dict.auth.confirmSentTitle}</h2>
                 <p className="text-sm leading-relaxed text-ink-secondary">
-                  We sent a confirmation link to your inbox. Once confirmed, sign in to access the
-                  operations dashboard.
+                  {dict.auth.confirmSentDesc}
                 </p>
                 <Button asChild>
-                  <Link href="/login">Proceed to Sign In</Link>
+                  <Link href="/login">{dict.auth.proceedToLogin}</Link>
                 </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
                 {serverError ? (
                   <div
-                    className="rounded-md border border-status-critical/40 bg-red-50 px-3 py-2.5 text-sm text-status-critical"
+                    className="rounded-md border border-status-critical/40 bg-status-criticalTint px-3 py-2.5 text-sm text-status-criticalInk"
                     role="alert"
                   >
                     {serverError}
@@ -178,9 +169,11 @@ export default function RegisterPage() {
 
                 {/* Role Selection */}
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium text-ink-primary">Operational Role</legend>
+                  <legend className="text-sm font-medium text-ink-primary">
+                    {dict.auth.roleLegend}
+                  </legend>
                   <div className="grid gap-2.5 sm:grid-cols-3">
-                    {ROLE_OPTIONS.map((option) => {
+                    {roleOptions.map((option) => {
                       const Icon = option.icon;
                       const active = selectedRole === option.value;
                       return (
@@ -200,7 +193,7 @@ export default function RegisterPage() {
                             }
                           }}
                           className={cn(
-                            "flex flex-col items-start rounded-lg border p-3 text-left transition-colors min-h-[44px]",
+                            "flex min-h-[44px] flex-col items-start rounded-lg border p-3 text-left transition-colors",
                             active
                               ? "border-brand bg-brand-mint/70 text-ink-primary"
                               : "border-border bg-surface text-ink-secondary hover:bg-subtle",
@@ -229,9 +222,13 @@ export default function RegisterPage() {
                 </fieldset>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fullName">Coordinator / Full Name</Label>
-                    <Input id="fullName" placeholder="Dimas Prasetyo" {...register("fullName")} />
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="fullName">{dict.auth.fullNameLabel}</Label>
+                    <Input
+                      id="fullName"
+                      placeholder={dict.auth.fullNamePlaceholder}
+                      {...register("fullName")}
+                    />
                     {errors.fullName ? (
                       <p className="text-xs font-medium text-status-critical">
                         {errors.fullName.message}
@@ -239,8 +236,8 @@ export default function RegisterPage() {
                     ) : null}
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="organizationType">Organization Type</Label>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="organizationType">{dict.auth.orgTypeLabel}</Label>
                     <select
                       id="organizationType"
                       className="flex h-11 min-h-[44px] w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -248,7 +245,7 @@ export default function RegisterPage() {
                     >
                       {ORGANIZATION_TYPES.map((type) => (
                         <option key={type} value={type}>
-                          {ORG_TYPE_LABELS[type]}
+                          {dict.common.orgTypes[type]}
                         </option>
                       ))}
                     </select>
@@ -262,10 +259,10 @@ export default function RegisterPage() {
 
                 {selectedOrgType !== "individual" ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="organizationName">Organization / Team Name</Label>
+                    <Label htmlFor="organizationName">{dict.auth.orgNameLabel}</Label>
                     <Input
                       id="organizationName"
-                      placeholder="Komunitas Relawan Nasi Malam Dukuh Atas"
+                      placeholder={dict.auth.orgNamePlaceholder}
                       {...register("organizationName")}
                     />
                     {errors.organizationName ? (
@@ -277,13 +274,13 @@ export default function RegisterPage() {
                 ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email">Email Address</Label>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="email">{dict.auth.registerEmailLabel}</Label>
                     <Input
                       id="email"
                       type="email"
                       autoComplete="email"
-                      placeholder="tim@organisasi.or.id"
+                      placeholder={dict.auth.registerEmailPlaceholder}
                       {...register("email")}
                     />
                     {errors.email ? (
@@ -293,8 +290,8 @@ export default function RegisterPage() {
                     ) : null}
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="phone">WhatsApp / Phone</Label>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="phone">{dict.auth.phoneLabel}</Label>
                     <Input
                       id="phone"
                       type="tel"
@@ -310,10 +307,10 @@ export default function RegisterPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="address">Pickup / Operational Base Address</Label>
+                  <Label htmlFor="address">{dict.auth.addressLabel}</Label>
                   <Input
                     id="address"
-                    placeholder="Jl. Braga No. 57, Sumur Bandung, Kota Bandung"
+                    placeholder={dict.auth.addressPlaceholder}
                     {...register("address")}
                   />
                   {errors.address ? (
@@ -324,12 +321,12 @@ export default function RegisterPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
                   <Input
                     id="password"
                     type="password"
                     autoComplete="new-password"
-                    placeholder="Minimum 8 characters"
+                    placeholder={dict.auth.passwordPlaceholder}
                     {...register("password")}
                   />
                   {errors.password ? (
@@ -347,19 +344,19 @@ export default function RegisterPage() {
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      Creating account...
+                      {dict.auth.creatingAccount}
                     </>
                   ) : (
-                    "Create Account"
+                    dict.auth.createAccountBtn
                   )}
                 </Button>
               </form>
             )}
 
             <p className="mt-5 border-t border-border pt-4 text-center text-sm text-ink-secondary">
-              Already registered?{" "}
+              {dict.auth.alreadyRegisteredPrompt}{" "}
               <Link href="/login" className="font-semibold text-brand hover:underline">
-                Sign in
+                {dict.auth.signInLink}
               </Link>
             </p>
           </CardContent>

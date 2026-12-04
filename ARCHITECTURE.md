@@ -24,7 +24,10 @@ PanganRescue is a real-time food surplus rescue and redistribution platform serv
 
 ```text
 panganrescue/
-├── .github/workflows/ci.yml      # Lint, typecheck, unit test, production build
+├── .github/
+│   ├── ISSUE_TEMPLATE/           # Structured bug report template
+│   ├── PULL_REQUEST_TEMPLATE.md  # PR checklist aligned with CI gate
+│   └── workflows/ci.yml          # Lint, typecheck, unit test, format, build, E2E
 ├── public/                       # PWA manifest, icons, static assets
 ├── supabase/
 │   ├── migrations/               # Ordered SQL migrations (schema, PostGIS, RLS, RPCs)
@@ -70,8 +73,10 @@ panganrescue/
 - **Zero `any`** in TypeScript; strict compiler options enabled.
 - **No minified source files** and **no committed generated artifacts** (`next-env.d.ts`, `.env*`, `.next/` excluded via `.gitignore`).
 - **Conventional Commits:** `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
-- **Mandatory Phase Gate:** Every phase is considered complete ONLY after all 4 commands exit with code 0:
+- **Mandatory Phase Gate:** Every phase is considered complete ONLY after all 6 commands exit with code 0:
   1. `npm run lint`
   2. `npx tsc --noEmit`
   3. `npm run test`
-  4. `npm run build`
+  4. `npm run format:check`
+  5. `npm run build`
+  6. `npm run test:e2e`

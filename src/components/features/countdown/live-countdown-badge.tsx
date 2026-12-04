@@ -4,15 +4,8 @@ import { Clock, Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { computeRemainingMs, formatCountdown, resolveVisualUrgency } from "@/lib/domain/expiry";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
-import type { VisualUrgency } from "@/types/database";
-
-const TIER_LABELS: Readonly<Record<VisualUrgency, string>> = {
-  ok: "FRESH",
-  urgent: "URGENT",
-  critical: "CRITICAL",
-  expired: "EXPIRED",
-};
 
 interface LiveCountdownBadgeProps {
   safeUntil: string;
@@ -31,6 +24,7 @@ export function LiveCountdownBadge({
   size = "sm",
   className,
 }: LiveCountdownBadgeProps) {
+  const { dict } = useI18n();
   const [nowMs, setNowMs] = useState<number>(() =>
     initialNowIso ? Date.parse(initialNowIso) : Date.now(),
   );
@@ -70,7 +64,7 @@ export function LiveCountdownBadge({
     <Badge
       variant={urgency}
       className={cn(
-        "font-mono tabular-nums",
+        "shrink-0 font-mono tabular-nums",
         size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-[11px]",
         className,
       )}
@@ -81,7 +75,7 @@ export function LiveCountdownBadge({
       ) : (
         <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       )}
-      {showTierLabel ? <span>{TIER_LABELS[urgency]}</span> : null}
+      {showTierLabel ? <span>{dict.countdown[urgency]}</span> : null}
       <span suppressHydrationWarning className="font-semibold">
         {formatted}
       </span>

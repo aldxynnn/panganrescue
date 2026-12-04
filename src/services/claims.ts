@@ -2,6 +2,7 @@ import { computeRemainingMs, resolveExpiryStatus, resolveVisualUrgency } from "@
 import type { ClaimTransitionInput, ClaimsQueryInput } from "@/lib/validators/claim";
 import type { ClaimListingInput } from "@/lib/validators/listing";
 import {
+  fetchProfileSummaries,
   parseGeographyPoint,
   ServiceError,
   type AppSupabaseClient,
@@ -63,6 +64,23 @@ export function mapPgErrorToHttp(error: { code?: string; message: string }): {
     return { status: 409, code, message: error.message };
   }
   return { status: 409, code, message: error.message };
+}
+
+/**
+ * Redacts the handover verification code when returning claims to couriers,
+ * ensuring couriers must physically scan or enter the code from the donor/recipient.
+ */
+export function redactHandoverCodeForActor<T extends { handover_code: string }>(
+  claim: T,
+  actorRole: UserRole,
+): T {
+  if (actorRole !== "courier") {
+    return claim;
+  }
+  return {
+    ...claim,
+    handover_code: "",
+  };
 }
 
 function normalizeSafetyChecklist(raw: unknown): SafetyChecklist {
@@ -184,23 +202,7 @@ export async function listClaims(
     }
   }
 
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, full_name, organization_name, organization_type, verified, phone, address")
-    .in("id", Array.from(profileIds));
-
-  const profileMap = new Map<string, ProfileSummary>();
-  for (const profile of profiles ?? []) {
-    profileMap.set(profile.id, {
-      id: profile.id,
-      full_name: profile.full_name,
-      organization_name: profile.organization_name,
-      organization_type: profile.organization_type,
-      verified: profile.verified,
-      phone: profile.phone,
-      address: profile.address,
-    });
-  }
+  const profileMap = await fetchProfileSummaries(supabase, Array.from(profileIds));
 
   const enriched = claimRows.map((claim) => {
     const listing = listingMap.get(claim.listing_id) ?? null;
@@ -208,14 +210,17 @@ export async function listClaims(
     const recipient = profileMap.get(claim.recipient_id) ?? null;
     const courier = claim.courier_id ? (profileMap.get(claim.courier_id) ?? null) : null;
 
-    return {
-      ...claim,
-      safety_checklist: normalizeSafetyChecklist(claim.safety_checklist),
-      listing,
-      donor,
-      recipient,
-      courier,
-    };
+    return redactHandoverCodeForActor(
+      {
+        ...claim,
+        safety_checklist: normalizeSafetyChecklist(claim.safety_checklist),
+        listing,
+        donor,
+        recipient,
+        courier,
+      },
+      actor.role,
+    );
   });
 
   // Hide expired unclaimed pickups from courier available queue

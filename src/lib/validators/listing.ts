@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTrustedStorageUrl } from "@/lib/domain/upload";
 
 export const FOOD_CATEGORIES = [
   "prepared_meal",
@@ -83,7 +84,16 @@ export const createListingSchema = z.object({
     .min(-180, "Longitude must be between -180 and 180.")
     .max(180, "Longitude must be between -180 and 180."),
   imageUrl: z
-    .union([z.string().url("Image URL must be a valid URL."), z.literal("")])
+    .union([
+      z
+        .string()
+        .url("Image URL must be a valid URL.")
+        .refine(
+          isTrustedStorageUrl,
+          "Image URL must reference the PanganRescue listing-images storage bucket.",
+        ),
+      z.literal(""),
+    ])
     .nullable()
     .optional(),
   safetyNotes: z
@@ -113,7 +123,16 @@ export const updateListingSchema = z
     latitude: z.number().finite().min(-90).max(90).optional(),
     longitude: z.number().finite().min(-180).max(180).optional(),
     imageUrl: z
-      .union([z.string().url(), z.literal("")])
+      .union([
+        z
+          .string()
+          .url("Image URL must be a valid URL.")
+          .refine(
+            isTrustedStorageUrl,
+            "Image URL must reference the PanganRescue listing-images storage bucket.",
+          ),
+        z.literal(""),
+      ])
       .nullable()
       .optional(),
     safetyNotes: z.string().trim().max(500).nullable().optional(),

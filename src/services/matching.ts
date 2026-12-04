@@ -3,6 +3,7 @@ import { computeRemainingMs, resolveExpiryStatus, resolveVisualUrgency } from "@
 import { haversineDistanceKm, sortListingsByUrgencyAndDistance } from "@/lib/domain/matching";
 import type { NearbyListingsQueryInput } from "@/lib/validators/matching";
 import {
+  fetchProfileSummaries,
   ServiceError,
   type AppSupabaseClient,
   type EnrichedSurplusListing,
@@ -12,41 +13,6 @@ import type { NearbySurplusListingRow } from "@/types/database";
 
 export interface NearbySurplusListing extends EnrichedSurplusListing {
   distance_km: number | null;
-}
-
-async function fetchDonorSummariesForListings(
-  supabase: AppSupabaseClient,
-  donorIds: readonly string[],
-): Promise<Map<string, ProfileSummary>> {
-  const uniqueIds = Array.from(new Set(donorIds.filter((id) => id.length > 0)));
-  const map = new Map<string, ProfileSummary>();
-  if (uniqueIds.length === 0) {
-    return map;
-  }
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, organization_name, organization_type, verified, phone, address")
-    .in("id", uniqueIds);
-
-  // Anonymous callers do not have SELECT permission on profiles (RLS by design)
-  if (error || !data) {
-    return map;
-  }
-
-  for (const row of data) {
-    map.set(row.id, {
-      id: row.id,
-      full_name: row.full_name,
-      organization_name: row.organization_name,
-      organization_type: row.organization_type,
-      verified: row.verified,
-      phone: row.phone,
-      address: row.address,
-    });
-  }
-
-  return map;
 }
 
 function enrichNearbyRow(
@@ -101,7 +67,7 @@ export async function findNearbySurplusListings(
   }
 
   const rows = (data ?? []) as NearbySurplusListingRow[];
-  const donorMap = await fetchDonorSummariesForListings(
+  const donorMap = await fetchProfileSummaries(
     supabase,
     rows.map((row) => row.donor_id),
   );

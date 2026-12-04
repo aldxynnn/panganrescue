@@ -12,10 +12,17 @@
   --brand-emerald: #0f5132;
   --brand-emerald-hover: #0b3d26;
   --brand-mint: #ecfdf5;
+  --brand-terracotta: #c2410c;
+  --brand-terracotta-tint: #fff7ed;
   --status-ok: #15803d;
   --status-urgent: #d97706;
+  --status-urgent-ink: #92400e;
+  --status-urgent-tint: #fffbeb;
   --status-critical: #dc2626;
+  --status-critical-ink: #b91c1c;
+  --status-critical-tint: #fef2f2;
   --status-expired: #6b7280;
+  --status-expired-ink: #4b5563;
 }
 
 @layer base {
@@ -26,11 +33,13 @@
   html {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    overflow-x: clip;
     font-family:
       var(--font-jakarta),
       system-ui,
@@ -51,6 +60,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes pr-critical-pulse {
   0%,
   100% {
@@ -63,6 +81,11 @@
 
 .pr-pin-critical {
   animation: pr-critical-pulse 2s ease-in-out infinite;
+}
+
+.maplibregl-popup {
+  z-index: 20;
+  max-width: min(240px, calc(100vw - 3rem)) !important;
 }
 
 .maplibregl-popup-content {

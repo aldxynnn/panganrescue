@@ -147,7 +147,7 @@ function enrichListingRow(
   };
 }
 
-async function fetchProfileMap(
+export async function fetchProfileSummaries(
   supabase: AppSupabaseClient,
   profileIds: readonly string[],
 ): Promise<Map<string, ProfileSummary>> {
@@ -157,26 +157,41 @@ async function fetchProfileMap(
     return map;
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, organization_name, organization_type, verified, phone, address")
-    .in("id", uniqueIds);
+  const [directoryResult, scopedResult] = await Promise.all([
+    supabase.rpc("get_profile_directory", { p_ids: uniqueIds }),
+    supabase
+      .from("profiles")
+      .select("id, full_name, organization_name, organization_type, verified, phone, address")
+      .in("id", uniqueIds),
+  ]);
 
-  // Anonymous callers do not have SELECT permission on profiles (by design in 001_initial_schema.sql)
-  if (error || !data) {
-    return map;
+  // Anonymous callers do not have execute/select permission on profiles directory (RLS by design)
+  if (!directoryResult.error && Array.isArray(directoryResult.data)) {
+    for (const row of directoryResult.data) {
+      map.set(row.id, {
+        id: row.id,
+        full_name: row.full_name,
+        organization_name: row.organization_name,
+        organization_type: row.organization_type,
+        verified: row.verified,
+        phone: null,
+        address: null,
+      });
+    }
   }
 
-  for (const row of data) {
-    map.set(row.id, {
-      id: row.id,
-      full_name: row.full_name,
-      organization_name: row.organization_name,
-      organization_type: row.organization_type,
-      verified: row.verified,
-      phone: row.phone,
-      address: row.address,
-    });
+  if (!scopedResult.error && scopedResult.data) {
+    for (const row of scopedResult.data) {
+      map.set(row.id, {
+        id: row.id,
+        full_name: row.full_name,
+        organization_name: row.organization_name,
+        organization_type: row.organization_type,
+        verified: row.verified,
+        phone: row.phone,
+        address: row.address,
+      });
+    }
   }
 
   return map;
@@ -257,7 +272,7 @@ export async function listSurplusListings(
   const listingIds = rows.map((row) => row.id);
 
   const [donorMap, activeClaimsMap] = await Promise.all([
-    fetchProfileMap(supabase, donorIds),
+    fetchProfileSummaries(supabase, donorIds),
     isMine ? fetchActiveClaimsByListing(supabase, listingIds) : Promise.resolve(new Map()),
   ]);
 
@@ -309,7 +324,7 @@ export async function getSurplusListingById(
   }
 
   const [donorMap, activeClaimsMap] = await Promise.all([
-    fetchProfileMap(supabase, [data.donor_id]),
+    fetchProfileSummaries(supabase, [data.donor_id]),
     fetchActiveClaimsByListing(supabase, [data.id]),
   ]);
 
@@ -366,7 +381,7 @@ export async function createSurplusListing(
     );
   }
 
-  const donorMap = await fetchProfileMap(supabase, [donorId]);
+  const donorMap = await fetchProfileSummaries(supabase, [donorId]);
   return enrichListingRow(data, donorMap.get(donorId) ?? null, null, new Date());
 }
 
@@ -461,7 +476,7 @@ export async function updateSurplusListing(
   }
 
   const [donorMap, activeClaimsMap] = await Promise.all([
-    fetchProfileMap(supabase, [updated.donor_id]),
+    fetchProfileSummaries(supabase, [updated.donor_id]),
     fetchActiveClaimsByListing(supabase, [updated.id]),
   ]);
 

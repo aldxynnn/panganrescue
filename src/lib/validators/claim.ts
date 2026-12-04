@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTrustedStorageUrl } from "@/lib/domain/upload";
 
 export const safetyChecklistSchema = z.object({
   packaging_intact: z.boolean(),
@@ -35,14 +36,32 @@ export const claimTransitionSchema = z.discriminatedUnion("action", [
       .max(40, "Handover code is too long."),
     safetyChecklist: mandatorySafetyChecklistSchema,
     photoUrl: z
-      .union([z.string().url(), z.literal("")])
+      .union([
+        z
+          .string()
+          .url("Photo URL must be a valid URL.")
+          .refine(
+            isTrustedStorageUrl,
+            "Image URL must reference the PanganRescue listing-images storage bucket.",
+          ),
+        z.literal(""),
+      ])
       .nullable()
       .optional(),
   }),
   z.object({
     action: z.literal("deliver"),
     photoUrl: z
-      .union([z.string().url(), z.literal("")])
+      .union([
+        z
+          .string()
+          .url("Photo URL must be a valid URL.")
+          .refine(
+            isTrustedStorageUrl,
+            "Image URL must reference the PanganRescue listing-images storage bucket.",
+          ),
+        z.literal(""),
+      ])
       .nullable()
       .optional(),
   }),

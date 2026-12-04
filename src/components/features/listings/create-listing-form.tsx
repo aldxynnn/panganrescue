@@ -32,12 +32,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { estimateMealsFromWeightKg } from "@/lib/domain/impact";
 import { validateImageUploadMeta } from "@/lib/domain/upload";
+import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import {
   createListingSchema,
   FOOD_CATEGORIES,
-  FOOD_CATEGORY_LABELS,
-  STORAGE_TYPE_LABELS,
   STORAGE_TYPES,
   type CreateListingInput,
 } from "@/lib/validators/listing";
@@ -81,6 +80,7 @@ function getDefaultSafeUntilIso(hours = 4): string {
 }
 
 export function CreateListingForm({ defaultAddress }: { defaultAddress?: string | null }) {
+  const { dict } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -136,7 +136,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
         error?: { message?: string };
       };
       if (!response.ok) {
-        throw new Error(json.error?.message ?? "Unable to publish surplus listing.");
+        throw new Error(json.error?.message ?? dict.donor.publishErrorFallback);
       }
       return json;
     },
@@ -174,13 +174,13 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
       };
 
       if (!response.ok || !json.image?.url) {
-        setUploadError(json.error?.message ?? "Failed to upload photo.");
+        setUploadError(json.error?.message ?? dict.donor.uploadFailed);
         return;
       }
 
       setValue("imageUrl", json.image.url, { shouldValidate: true });
     } catch {
-      setUploadError("Network error while uploading image.");
+      setUploadError(dict.donor.uploadNetworkError);
     } finally {
       setUploadingPhoto(false);
     }
@@ -193,7 +193,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
   function handleUseCurrentGps() {
     setGeoStatus(null);
     if (!navigator.geolocation) {
-      setGeoStatus("Geolocation is unavailable in this browser.");
+      setGeoStatus(dict.donor.gpsUnavailable);
       return;
     }
 
@@ -205,10 +205,10 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
         setValue("longitude", Number(position.coords.longitude.toFixed(6)), {
           shouldValidate: true,
         });
-        setGeoStatus("Coordinates updated from device GPS.");
+        setGeoStatus(dict.donor.gpsUpdated);
       },
       () => {
-        setGeoStatus("Unable to read GPS location. Select a city preset or enter coordinates.");
+        setGeoStatus(dict.donor.gpsFailed);
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
@@ -225,23 +225,21 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
         setSubmitError(null);
         createMutation.mutate(values);
       })}
-      className="space-y-6"
+      className="w-full min-w-0 max-w-full space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <Link
             href="/dashboard/listings"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            Back to My Listings
+            {dict.donor.backToListings}
           </Link>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink-primary">
-            Post Surplus Food Listing
+            {dict.donor.createTitle}
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Publish verified surplus within its safe consumption window for immediate rescue.
-          </p>
+          <p className="mt-1 text-sm text-ink-secondary">{dict.donor.createSubtitle}</p>
         </div>
         {!Number.isNaN(parsedSafeUntilMs) ? (
           <LiveCountdownBadge safeUntil={watchedSafeUntil} size="md" />
@@ -251,7 +249,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
       {submitError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-status-critical/40 bg-red-50 px-4 py-3 text-sm text-status-critical"
+          className="flex items-start gap-2.5 rounded-lg border border-status-critical/40 bg-status-criticalTint px-4 py-3 text-sm text-status-criticalInk"
         >
           <AlertTriangle
             className="mt-0.5 h-4 w-4 shrink-0"
@@ -262,22 +260,20 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* Core Food Details */}
-          <Card>
+          <Card className="min-w-0">
             <CardHeader>
-              <CardTitle>Surplus Details</CardTitle>
-              <CardDescription>
-                Accurate portions, weight, and storage tier help couriers prepare proper containers.
-              </CardDescription>
+              <CardTitle>{dict.donor.surplusDetailsTitle}</CardTitle>
+              <CardDescription>{dict.donor.surplusDetailsDesc}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="title">Listing Title</Label>
+                <Label htmlFor="title">{dict.donor.listingTitleLabel}</Label>
                 <Input
                   id="title"
-                  placeholder="e.g., Nasi Box Banquet & Ayam Panggang Menteng"
+                  placeholder={dict.donor.listingTitlePlaceholder}
                   {...register("title")}
                 />
                 {errors.title ? (
@@ -286,8 +282,8 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="foodCategory">Food Category</Label>
+                <div className="min-w-0 space-y-2">
+                  <Label htmlFor="foodCategory">{dict.rescue.categoryLabel}</Label>
                   <Select
                     value={watchedCategory}
                     onValueChange={(value) =>
@@ -296,13 +292,13 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                       })
                     }
                   >
-                    <SelectTrigger id="foodCategory">
-                      <SelectValue placeholder="Select category" />
+                    <SelectTrigger id="foodCategory" className="w-full min-w-0">
+                      <SelectValue placeholder={dict.donor.categorySelectPlaceholder} />
                     </SelectTrigger>
                     <SelectContent>
                       {FOOD_CATEGORIES.map((category) => (
                         <SelectItem key={category} value={category}>
-                          {FOOD_CATEGORY_LABELS[category]}
+                          {dict.common.foodCategories[category]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -312,8 +308,8 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                   ) : null}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="storageType">Storage Temperature</Label>
+                <div className="min-w-0 space-y-2">
+                  <Label htmlFor="storageType">{dict.rescue.storageLabel}</Label>
                   <Select
                     value={watchedStorage}
                     onValueChange={(value) =>
@@ -322,13 +318,13 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                       })
                     }
                   >
-                    <SelectTrigger id="storageType">
-                      <SelectValue placeholder="Select storage" />
+                    <SelectTrigger id="storageType" className="w-full min-w-0">
+                      <SelectValue placeholder={dict.donor.storageSelectPlaceholder} />
                     </SelectTrigger>
                     <SelectContent>
                       {STORAGE_TYPES.map((storage) => (
                         <SelectItem key={storage} value={storage}>
-                          {STORAGE_TYPE_LABELS[storage]}
+                          {dict.common.storageTypes[storage]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -341,7 +337,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="quantityPortions">Quantity (Portions)</Label>
+                  <Label htmlFor="quantityPortions">{dict.donor.portionsLabel}</Label>
                   <Input
                     id="quantityPortions"
                     type="number"
@@ -358,8 +354,8 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="weightKg">Estimated Total Weight (kg)</Label>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <Label htmlFor="weightKg">{dict.donor.weightLabel}</Label>
                     {estimatedPortions > 0 ? (
                       <button
                         type="button"
@@ -370,7 +366,9 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                         }
                         className="font-mono text-[11px] font-medium text-brand hover:underline"
                       >
-                        Use ~{estimatedPortions} portions
+                        {interpolateMessage(dict.donor.useEstimatedTemplate, {
+                          count: estimatedPortions,
+                        })}
                       </button>
                     ) : null}
                   </div>
@@ -390,10 +388,10 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="safetyNotes">Allergen &amp; Handling Notes (Optional)</Label>
+                <Label htmlFor="safetyNotes">{dict.donor.safetyNotesLabel}</Label>
                 <Textarea
                   id="safetyNotes"
-                  placeholder="e.g., Sealed food-grade boxes, halal, contains sesame/dairy, store below 5°C."
+                  placeholder={dict.donor.safetyNotesPlaceholder}
                   {...register("safetyNotes")}
                 />
                 {errors.safetyNotes ? (
@@ -404,18 +402,16 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
           </Card>
 
           {/* Safe Expiry Deadline & Pickup Location */}
-          <Card>
+          <Card className="min-w-0">
             <CardHeader>
-              <CardTitle>Safety Window &amp; Pickup Coordinates</CardTitle>
-              <CardDescription>
-                Listings lock automatically at 00:00:00 remaining for food safety compliance.
-              </CardDescription>
+              <CardTitle>{dict.donor.windowCoordsTitle}</CardTitle>
+              <CardDescription>{dict.donor.windowCoordsDesc}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="safeUntilInput" className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                  Safe Consumption Deadline
+                  {dict.donor.safeDeadlineLabel}
                 </Label>
                 <div className="flex flex-wrap gap-2">
                   {SAFE_PRESET_HOURS.map((hours) => (
@@ -457,11 +453,11 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
-                  Pickup Address &amp; Loading Instructions
+                  {dict.donor.pickupAddressLabel}
                 </Label>
                 <Textarea
                   id="pickupAddress"
-                  placeholder="Loading Dock B, street name, building floor, or security desk contact"
+                  placeholder={dict.donor.pickupAddressPlaceholder}
                   {...register("pickupAddress")}
                 />
                 {errors.pickupAddress ? (
@@ -472,11 +468,11 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-ink-secondary">
-                    Quick Location Presets or Device GPS
+                    {dict.donor.presetsOrGps}
                   </span>
                   <Button type="button" variant="outline" size="sm" onClick={handleUseCurrentGps}>
                     <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    Use Current GPS
+                    {dict.donor.useCurrentGps}
                   </Button>
                 </div>
 
@@ -501,7 +497,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="latitude">Latitude</Label>
+                    <Label htmlFor="latitude">{dict.donor.latitudeLabel}</Label>
                     <Input
                       id="latitude"
                       type="number"
@@ -514,7 +510,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                     ) : null}
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="longitude">Longitude</Label>
+                    <Label htmlFor="longitude">{dict.donor.longitudeLabel}</Label>
                     <Input
                       id="longitude"
                       type="number"
@@ -534,13 +530,11 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
         </div>
 
         {/* Photo Upload & Submit */}
-        <div className="space-y-6">
-          <Card>
+        <div className="min-w-0 space-y-6">
+          <Card className="min-w-0">
             <CardHeader>
-              <CardTitle>Food Packaging Photo</CardTitle>
-              <CardDescription>
-                JPEG, PNG, or WebP up to 5 MB. Stored with UUID key.
-              </CardDescription>
+              <CardTitle>{dict.donor.photoTitle}</CardTitle>
+              <CardDescription>{dict.donor.photoDesc}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <input
@@ -562,7 +556,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border bg-subtle">
                     <Image
                       src={watchedImageUrl}
-                      alt="Surplus food preview"
+                      alt={dict.donor.photoTitle}
                       fill
                       unoptimized
                       className="object-cover"
@@ -577,13 +571,13 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploadingPhoto}
                     >
-                      Replace Photo
+                      {dict.donor.replacePhoto}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label="Remove uploaded photo"
+                      aria-label={dict.donor.removePhotoAria}
                       onClick={() => setValue("imageUrl", "", { shouldValidate: true })}
                     >
                       <Trash2 className="h-4 w-4 text-status-critical" strokeWidth={1.75} />
@@ -629,7 +623,7 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                         aria-hidden="true"
                       />
                       <p className="mt-2 text-xs font-medium text-ink-secondary">
-                        Validating and uploading photo...
+                        {dict.donor.uploadingPhoto}
                       </p>
                     </>
                   ) : (
@@ -640,10 +634,10 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                         aria-hidden="true"
                       />
                       <p className="mt-2 text-sm font-medium text-ink-primary">
-                        Drop photo here or click to browse
+                        {dict.donor.dropPhotoPrompt}
                       </p>
                       <p className="mt-1 font-mono text-[11px] text-ink-secondary">
-                        JPEG, PNG, WEBP • MAX 5 MB
+                        {dict.donor.photoHint}
                       </p>
                     </>
                   )}
@@ -654,11 +648,10 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="min-w-0">
             <CardContent className="space-y-3 p-5">
               <p className="text-xs leading-relaxed text-ink-secondary">
-                By publishing, you confirm this food was stored hygienically and remains safe until
-                the selected deadline.
+                {dict.donor.hygieneNotice}
               </p>
               <Button
                 type="submit"
@@ -668,10 +661,10 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
                 {createMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Publishing Listing...
+                    {dict.donor.publishing}
                   </>
                 ) : (
-                  "Publish Surplus Listing"
+                  dict.donor.publishBtn
                 )}
               </Button>
             </CardContent>

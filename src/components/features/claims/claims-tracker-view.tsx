@@ -22,21 +22,17 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { ClaimTransitionInput } from "@/lib/validators/claim";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
+import type { ClaimTransitionInput } from "@/lib/validators/claim";
 import type { EnrichedClaim } from "@/services/claims";
 import type { ClaimStatus } from "@/types/database";
 
-const PROGRESS_STEPS: readonly { status: Exclude<ClaimStatus, "cancelled">; label: string }[] = [
-  { status: "claimed", label: "Claimed" },
-  { status: "en_route", label: "Courier En Route" },
-  { status: "picked_up", label: "Picked Up" },
-  { status: "delivered", label: "Delivered" },
-];
+const PROGRESS_STATUSES = ["claimed", "en_route", "picked_up", "delivered"] as const;
 
 function getStepIndex(status: ClaimStatus): number {
   if (status === "cancelled") return -1;
-  return PROGRESS_STEPS.findIndex((step) => step.status === status);
+  return PROGRESS_STATUSES.indexOf(status);
 }
 
 function getClaimBadgeVariant(status: ClaimStatus) {
@@ -55,6 +51,7 @@ function getClaimBadgeVariant(status: ClaimStatus) {
 }
 
 export function ClaimsTrackerView() {
+  const { dict } = useI18n();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -67,7 +64,7 @@ export function ClaimsTrackerView() {
         error?: { message?: string };
       };
       if (!response.ok || !json.claims) {
-        throw new Error(json.error?.message ?? "Unable to load claims.");
+        throw new Error(json.error?.message ?? dict.claims.loadErrorFallback);
       }
       return json.claims;
     },
@@ -89,7 +86,7 @@ export function ClaimsTrackerView() {
       });
       const json = (await response.json()) as { error?: { message?: string } };
       if (!response.ok) {
-        throw new Error(json.error?.message ?? "Unable to update claim status.");
+        throw new Error(json.error?.message ?? dict.claims.updateErrorFallback);
       }
       return json;
     },
@@ -106,18 +103,16 @@ export function ClaimsTrackerView() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 max-w-full space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-            Rescue Chain of Custody
+            {dict.claims.eyebrow}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary">
-            Claim Status Tracker
+            {dict.claims.title}
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Monitor courier dispatch, safety verification, handover codes, and delivery completion.
-          </p>
+          <p className="mt-1 text-sm text-ink-secondary">{dict.claims.subtitle}</p>
         </div>
         <Button
           type="button"
@@ -131,13 +126,13 @@ export function ClaimsTrackerView() {
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          Refresh
+          {dict.common.refresh}
         </Button>
       </div>
 
       {actionError ? (
         <OperationalErrorState
-          title="Unable to update claim"
+          title={dict.claims.updateErrorTitle}
           message={actionError}
           onRetry={() => setActionError(null)}
         />
@@ -150,15 +145,15 @@ export function ClaimsTrackerView() {
           message={
             claimsQuery.error instanceof Error
               ? claimsQuery.error.message
-              : "Failed to load claims."
+              : dict.claims.loadErrorFallback
           }
           onRetry={() => void claimsQuery.refetch()}
         />
       ) : (claimsQuery.data ?? []).length === 0 ? (
         <ActionableEmptyState
-          title="No rescue claims yet"
-          description="Browse the Live Rescue Feed to reserve urgent or available surplus food for your community."
-          actionLabel="Browse Live Rescue Feed"
+          title={dict.claims.emptyTitle}
+          description={dict.claims.emptyDesc}
+          actionLabel={dict.claims.emptyAction}
           actionHref="/dashboard/rescue"
         />
       ) : (
@@ -169,24 +164,26 @@ export function ClaimsTrackerView() {
             const canCancel = claim.status === "claimed" || claim.status === "en_route";
 
             return (
-              <Card key={claim.id}>
+              <Card key={claim.id} className="min-w-0">
                 <CardContent className="space-y-4 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold tracking-tight text-ink-primary">
-                          {claim.listing?.title ?? "Surplus Rescue Claim"}
+                        <h2 className="break-words text-base font-semibold tracking-tight text-ink-primary">
+                          {claim.listing?.title ?? dict.claims.fallbackTitle}
                         </h2>
                         <Badge
                           variant={getClaimBadgeVariant(claim.status)}
                           className="font-mono uppercase"
                         >
-                          {claim.status.replace("_", " ")}
+                          {dict.common.claimStatuses[claim.status]}
                         </Badge>
                       </div>
                       <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
                         <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                        {claim.listing?.pickup_address ?? "Pickup address pending"}
+                        <span className="break-words">
+                          {claim.listing?.pickup_address ?? dict.claims.addressPending}
+                        </span>
                       </p>
                     </div>
 
@@ -204,13 +201,13 @@ export function ClaimsTrackerView() {
                   {/* 4-Step Progress Tracker */}
                   {claim.status !== "cancelled" ? (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {PROGRESS_STEPS.map((step, index) => {
+                      {PROGRESS_STATUSES.map((stepStatus, index) => {
                         const completed = index <= activeStepIndex;
                         return (
                           <div
-                            key={step.status}
+                            key={stepStatus}
                             className={cn(
-                              "flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs font-medium",
+                              "flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-2 text-xs font-medium",
                               completed
                                 ? "border-brand/30 bg-brand-mint text-brand"
                                 : "border-border bg-subtle text-ink-secondary",
@@ -224,7 +221,7 @@ export function ClaimsTrackerView() {
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
-                            <span className="truncate">{step.label}</span>
+                            <span className="truncate">{dict.claims.steps[stepStatus]}</span>
                           </div>
                         );
                       })}
@@ -235,12 +232,12 @@ export function ClaimsTrackerView() {
                     <div className="flex flex-wrap items-center gap-4">
                       <span className="inline-flex items-center gap-1 font-mono text-ink-primary">
                         <Package className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.75} />
-                        {claim.claimed_portions} portions
+                        {claim.claimed_portions} {dict.common.portionsUnit}
                       </span>
                       {claim.courier ? (
                         <span className="inline-flex items-center gap-1">
                           <Truck className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} />
-                          Courier: {claim.courier.full_name}
+                          {dict.claims.courierPrefix} {claim.courier.full_name}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1">
@@ -248,7 +245,7 @@ export function ClaimsTrackerView() {
                             className="h-3.5 w-3.5 text-ink-secondary"
                             strokeWidth={1.75}
                           />
-                          Awaiting volunteer courier pickup
+                          {dict.claims.awaitingCourier}
                         </span>
                       )}
                       {claim.safety_checklist.packaging_intact &&
@@ -256,7 +253,7 @@ export function ClaimsTrackerView() {
                       claim.safety_checklist.temperature_verified ? (
                         <span className="inline-flex items-center gap-1 text-status-ok">
                           <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          Safety Checklist Passed
+                          {dict.claims.safetyPassed}
                         </span>
                       ) : null}
                     </div>
@@ -279,7 +276,7 @@ export function ClaimsTrackerView() {
                           ) : (
                             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                           )}
-                          Confirm Receipt &amp; Delivery
+                          {dict.claims.confirmDeliveryBtn}
                         </Button>
                       ) : null}
 
@@ -294,13 +291,13 @@ export function ClaimsTrackerView() {
                               claimId: claim.id,
                               payload: {
                                 action: "cancel",
-                                reason: "Cancelled from recipient tracker",
+                                reason: dict.claims.cancelReason,
                               },
                             })
                           }
                         >
                           <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          Cancel Claim
+                          {dict.claims.cancelClaimBtn}
                         </Button>
                       ) : null}
                     </div>

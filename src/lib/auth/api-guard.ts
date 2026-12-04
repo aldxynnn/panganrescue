@@ -53,7 +53,7 @@ function jsonError(status: 401 | 403 | 503, code: string, message: string): Next
 }
 
 /**
- * Authenticates an API route request and ALWAYS returns a JSON 401/503 response
+ * Authenticates an API route request and ALWAYS returns a JSON 401 response
  * when unauthorized — never calls `redirect()` or throws `NEXT_REDIRECT`.
  */
 export async function requireApiUser(): Promise<ApiGuardResult<ServerSupabaseClient>>;
@@ -88,11 +88,7 @@ export async function requireApiUser<TClient extends ApiAuthClient>(
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      response: jsonError(
-        503,
-        "SUPABASE_NOT_CONFIGURED",
-        "Supabase environment variables are not configured.",
-      ),
+      response: jsonError(401, "UNAUTHORIZED", "Authentication required."),
     };
   }
 

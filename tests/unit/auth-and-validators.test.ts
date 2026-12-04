@@ -44,6 +44,26 @@ function makeMockClient(user: User | null, profile: ProfileRow | null): ApiAuthC
 }
 
 describe("API auth guards return JSON 401/403 without NEXT_REDIRECT", () => {
+  it("returns 401 JSON when Supabase is unconfigured (demo fallback mode)", async () => {
+    const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "";
+
+    try {
+      const result = await requireApiUser();
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.response.status).toBe(401);
+        const body = (await result.response.json()) as { error: { code: string } };
+        expect(body.error.code).toBe("UNAUTHORIZED");
+      }
+    } finally {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey;
+    }
+  });
+
   it("returns 401 JSON when no authenticated user exists", async () => {
     const result = await requireApiUser(makeMockClient(null, null));
     expect(result.ok).toBe(false);

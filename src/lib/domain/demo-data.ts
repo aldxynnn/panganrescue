@@ -1,3 +1,4 @@
+import { URGENT_WINDOW_MS } from "@/lib/domain/expiry";
 import type {
   CategoryImpactBreakdown,
   DailyImpactTrendPoint,
@@ -222,8 +223,10 @@ export function buildDemoPublicImpactSummary(now: Date = new Date()): PublicImpa
       total_portions: acc.total_portions + day.portions,
       total_co2_saved_kg: Math.round((acc.total_co2_saved_kg + day.co2_saved_kg) * 100) / 100,
       total_rescues: acc.total_rescues + day.rescues,
-      active_urgent_count: DEMO_CORRIDOR_LISTINGS.filter((item) => item.minutesRemaining <= 120)
-        .length,
+      active_urgent_count: DEMO_CORRIDOR_LISTINGS.filter((item) => {
+        const remainingMs = item.minutesRemaining * 60_000;
+        return remainingMs > 0 && remainingMs <= URGENT_WINDOW_MS;
+      }).length,
     }),
     {
       total_weight_kg: 0,

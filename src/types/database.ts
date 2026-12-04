@@ -203,6 +203,15 @@ export type NearbySurplusListingRow = {
   distance_km: number;
 };
 
+export type ProfileDirectoryRow = {
+  id: string;
+  full_name: string;
+  organization_name: string | null;
+  organization_type: OrganizationType;
+  role: UserRole;
+  verified: boolean;
+};
+
 export type PublicImpactTotals = {
   total_weight_kg: number;
   total_portions: number;
@@ -365,6 +374,12 @@ export type Database = {
       get_public_impact_summary: {
         Args: Record<PropertyKey, never>;
         Returns: PublicImpactSummary;
+      };
+      get_profile_directory: {
+        Args: {
+          p_ids: string[];
+        };
+        Returns: ProfileDirectoryRow[];
       };
     };
     Enums: {
