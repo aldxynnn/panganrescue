@@ -315,6 +315,10 @@ export interface Dictionary {
     kpiCompletedRescues: string;
     kpiSurplusRescued: string;
     kpiCo2Prevented: string;
+    downloadEsgSummary: string;
+    esgSummaryReady: string;
+    esgSummaryEmptyHint: string;
+    esgDownloading: string;
     queueTitle: string;
     viewLiveFeed: string;
     emptyTitle: string;
@@ -407,6 +411,29 @@ export interface Dictionary {
     publishing: string;
     publishBtn: string;
     publishErrorFallback: string;
+    aiAnalyzeBtn: string;
+    aiAnalyzing: string;
+    aiResultTitle: string;
+    aiModeGemini: string;
+    aiModeHeuristic: string;
+    aiHeuristicNotice: string;
+    aiConfidenceLabel: string;
+    aiConfidence: {
+      high: string;
+      medium: string;
+      low: string;
+    };
+    aiSuggestedTitle: string;
+    aiSuggestedPortions: string;
+    aiSuggestedWindow: string;
+    aiSuggestedAllergens: string;
+    aiNoAllergens: string;
+    aiApplyBtn: string;
+    aiAppliedNotice: string;
+    aiDismissBtn: string;
+    aiErrorFallback: string;
+    downloadEsgCertificate: string;
+    downloadingEsg: string;
   };
   claims: {
     eyebrow: string;
@@ -520,6 +547,75 @@ export interface Dictionary {
     cameraUnavailable: string;
     noDeviceCamera: string;
     cameraDenied: string;
+    modalTitle: string;
+    modalDesc: string;
+    engineNative: string;
+    engineJsQr: string;
+    manualSectionTitle: string;
+    applyManualCode: string;
+    retryCamera: string;
+    cameraStarting: string;
+    detectedSuccess: string;
+  };
+  alerts: {
+    toggleLabel: string;
+    toggleActive: string;
+    toggleInactive: string;
+    hintBrowserActive: string;
+    hintInAppFallback: string;
+    hintOff: string;
+    toastEyebrow: string;
+    toastDistanceTemplate: string;
+    toastOpenAction: string;
+    toastDismissAria: string;
+  };
+  whatsapp: {
+    coordinateBtn: string;
+    coordinateDonor: string;
+    coordinateRecipient: string;
+    coordinateCourier: string;
+  };
+  pod: {
+    sectionTitle: string;
+    sectionDesc: string;
+    uploadPhotoBtn: string;
+    replacePhotoBtn: string;
+    uploadingPhoto: string;
+    photoUploaded: string;
+    captureGpsBtn: string;
+    capturingGps: string;
+    manualCoordsToggle: string;
+    badgeVerified: string;
+    badgeOutsideRadius: string;
+    badgeUnverified: string;
+    distanceFromTarget: string;
+    gpsDeniedFallback: string;
+    uploadFailed: string;
+  };
+  routing: {
+    panelTitle: string;
+    distanceLabel: string;
+    etaLabel: string;
+    minutesUnit: string;
+    sourceOsrm: string;
+    sourceFallback: string;
+    loadingRoute: string;
+    openGoogleMaps: string;
+    showRouteBtn: string;
+    hideRouteBtn: string;
+    routeMapAria: string;
+    originPinLabel: string;
+    destPinLabel: string;
+    selectedRoutePrefix: string;
+  };
+  demo: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    notice: string;
+    tabAi: string;
+    tabCourier: string;
+    tabEsg: string;
   };
   offline: {
     title: string;
