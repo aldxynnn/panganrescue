@@ -129,6 +129,9 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
 
     for (const tab of ["courier", "esg"] as const) {
       await page.getByTestId(`demo-tab-${tab}`).click();
+      await expect(page.getByTestId(`demo-tab-${tab}`)).toHaveAttribute("aria-selected", "true");
+      // Wait for Tailwind transition-colors (150ms) to settle before axe contrast audit
+      await page.waitForTimeout(250);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa"])
         .exclude(".maplibregl-map")

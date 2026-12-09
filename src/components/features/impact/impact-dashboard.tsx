@@ -67,6 +67,7 @@ function formatDeliveredRelative(isoTimestamp: string, locale: Locale, fallback:
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Jakarta",
   }).format(new Date(ms));
 }
 

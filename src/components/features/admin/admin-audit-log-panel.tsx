@@ -53,6 +53,7 @@ function formatAuditTimestamp(iso: string, locale: "id" | "en"): string {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
+    timeZone: "Asia/Jakarta",
   }).format(date);
 }
 
