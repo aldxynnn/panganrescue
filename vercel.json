@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
+  "schedules": {
+    "reseed-demo": {
+      "schedule": "0 */4 * * *",
       "path": "/api/cron/reseed-demo",
-      "schedule": "0 */4 * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
