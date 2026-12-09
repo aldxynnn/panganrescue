@@ -21,6 +21,16 @@ const TRANSPARENT_PNG_1X1 = Buffer.from(
 async function setupDeterministicPage(page: Page): Promise<string[]> {
   const runtimeErrors: string[] = [];
 
+  await page.addInitScript(() => {
+    const w = window as unknown as { __cspViolations?: string[] };
+    w.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const detail = `${event.violatedDirective} blocked ${event.blockedURI || "inline"}`;
+      w.__cspViolations?.push(detail);
+      console.error(`CSP violation: ${detail}`);
+    });
+  });
+
   page.on("console", (message) => {
     const text = message.text();
     if (message.type() === "error") {
@@ -389,6 +399,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
         "/",
         "/rescue",
         "/impact",
+        "/engineering",
         "/privacy",
         "/login",
         "/register",
@@ -559,7 +570,12 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole("heading", { name: /Masuk ke PanganRescue/i })).toBeVisible();
 
-    for (const endpoint of ["/api/auth/me", "/api/admin/organizations", "/api/cron/reseed-demo"]) {
+    for (const endpoint of [
+      "/api/auth/me",
+      "/api/admin/organizations",
+      "/api/admin/audit-logs",
+      "/api/cron/reseed-demo",
+    ]) {
       const response = await request.get(endpoint, { maxRedirects: 0 });
       expect(response.status()).toBe(401);
       expect(response.headers()["content-type"]).toContain("application/json");
@@ -755,6 +771,108 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     if (summaryPath) {
       const pdfBytes = await fs.readFile(summaryPath);
       expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Phase 3 /engineering showcases live /api/health telemetry, executes 2-request concurrency simulation (200 + 409), and switches ID | EN", async ({
+    page,
+    request,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Verify /api/health endpoint directly (zero PII, rate limit headers)
+    const healthRes = await request.get("/api/health");
+    expect(healthRes.status()).toBe(200);
+    expect(healthRes.headers()["x-ratelimit-limit"]).toBeTruthy();
+    const healthJson = (await healthRes.json()) as {
+      status?: string;
+      database?: { activeListingsCount?: number };
+      features?: { geofencePod?: { maxRadiusMeters?: number } };
+    };
+    expect(healthJson.status).toBe("healthy");
+    expect(healthJson.database?.activeListingsCount).toBeGreaterThan(0);
+    expect(healthJson.features?.geofencePod?.maxRadiusMeters).toBe(250);
+
+    await page.goto("/engineering", { waitUntil: "networkidle" });
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Etalase Rekayasa Interaktif/i }),
+    ).toBeVisible();
+    await expect(page.getByTestId("engineering-telemetry-section")).toBeVisible();
+    await expect(page.getByTestId("engineering-security-layers")).toBeVisible();
+
+    // Run live 2-request concurrency simulation via button click
+    const simButton = page.getByTestId("run-concurrency-sim-btn");
+    await expect(simButton).toContainText(/Jalankan Simulasi 2 Klaim Bersamaan/i);
+    await simButton.click();
+
+    const reqACard = page.getByTestId("sim-result-request-a");
+    const reqBCard = page.getByTestId("sim-result-request-b");
+    const invariantsPanel = page.getByTestId("sim-invariants");
+
+    await expect(reqACard).toBeVisible({ timeout: 10_000 });
+    await expect(reqBCard).toBeVisible({ timeout: 10_000 });
+    await expect(reqACard).toContainText("200 OK — Lock Acquired");
+    await expect(reqBCard).toContainText("409 Conflict — Double Claim Prevented");
+    await expect(invariantsPanel).toContainText(/INVARIANT TERPENUHI/i);
+
+    // Bilingual toggle updates headings & button smoothly
+    await page.getByTestId("lang-en").click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Interactive Engineering Showcase/i }),
+    ).toBeVisible();
+    await expect(simButton).toContainText(/Run 2-Request Concurrency Simulation/i);
+    await page.getByTestId("lang-id").click();
+
+    const cspViolations = await page.evaluate(
+      () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
+    );
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("Phase 3 Security Headers & Zero CSP Violations across /, /rescue, /register, and /engineering", async ({
+    page,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    for (const route of ["/", "/rescue", "/register", "/engineering"] as const) {
+      const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+      expect(response, `Expected valid HTTP response for ${route}`).not.toBeNull();
+      const headers = response!.headers();
+
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["x-frame-options"]).toBe("DENY");
+      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["permissions-policy"]).toContain("camera=(self)");
+      expect(headers["permissions-policy"]).toContain("geolocation=(self)");
+      expect(headers["content-security-policy"]).toContain("default-src 'self'");
+      expect(headers["content-security-policy"]).toContain("tiles.openfreemap.org");
+      expect(headers["content-security-policy"]).toContain("basemaps.cartocdn.com");
+      expect(headers["content-security-policy"]).toContain("supabase.co");
+
+      if (route === "/" || route === "/rescue") {
+        await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
+          timeout: 15_000,
+        });
+      }
+      if (route === "/register") {
+        await expect(page.locator('[data-testid="register-pin-map"] canvas').first()).toBeVisible({
+          timeout: 15_000,
+        });
+      }
+
+      const cspViolations = await page.evaluate(
+        () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
+      );
+      expect(
+        cspViolations,
+        `Unexpected CSP violations on ${route}: ${cspViolations.join("; ")}`,
+      ).toEqual([]);
     }
 
     expect(errors).toEqual([]);

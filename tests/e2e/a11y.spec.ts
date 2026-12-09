@@ -72,6 +72,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     "/",
     "/rescue",
     "/impact",
+    "/engineering",
     "/privacy",
     "/login",
     "/register",
@@ -155,6 +156,27 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     expect(
       modalBlocking,
       `Accessibility violations on QR Scanner Modal: ${JSON.stringify(modalBlocking, null, 2)}`,
+    ).toEqual([]);
+  });
+
+  test("Phase 3 /engineering after running concurrency simulation passes WCAG 2.1 AA with zero critical/serious violations", async ({
+    page,
+  }) => {
+    await stubMapTiles(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/engineering", { waitUntil: "networkidle" });
+
+    await page.getByTestId("run-concurrency-sim-btn").click();
+    await expect(page.getByTestId("sim-result-request-a")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("sim-result-request-b")).toBeVisible({ timeout: 10_000 });
+
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const blocking = results.violations.filter(
+      (v) => v.impact === "critical" || v.impact === "serious",
+    );
+    expect(
+      blocking,
+      `Accessibility violations on /engineering (post-simulation): ${JSON.stringify(blocking, null, 2)}`,
     ).toEqual([]);
   });
 });
