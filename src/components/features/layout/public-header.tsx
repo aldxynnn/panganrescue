@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BarChart3, MapPin } from "lucide-react";
+import { ArrowRight, BarChart3, Cpu, MapPin } from "lucide-react";
 import Link from "next/link";
 import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 interface PublicHeaderProps {
-  activePath: "/" | "/rescue" | "/impact" | "/privacy" | "/demo";
+  activePath: "/" | "/rescue" | "/impact" | "/engineering" | "/privacy" | "/demo";
   isAuthenticated?: boolean;
 }
 
@@ -19,6 +19,7 @@ export function PublicHeader({ activePath, isAuthenticated = false }: PublicHead
   const navLinks = [
     { href: "/rescue", label: dict.nav.liveMap, icon: MapPin },
     { href: "/impact", label: dict.nav.liveImpact, icon: BarChart3 },
+    { href: "/engineering", label: dict.nav.engineering, icon: Cpu },
   ] as const;
 
   return (

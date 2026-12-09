@@ -57,6 +57,14 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
+                <Link
+                  href="/engineering"
+                  className="transition-colors hover:text-brand hover:underline"
+                >
+                  {dict.nav.engineering}
+                </Link>
+              </li>
+              <li>
                 <Link href="/login" className="transition-colors hover:text-brand hover:underline">
                   {dict.nav.signIn}
                 </Link>
