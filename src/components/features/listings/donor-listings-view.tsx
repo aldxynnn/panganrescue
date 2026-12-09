@@ -5,6 +5,8 @@ import {
   Ban,
   Copy,
   Eye,
+  FileDown,
+  Loader2,
   MapPin,
   Package,
   PlusCircle,
@@ -33,8 +35,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { buildSingleListingEsgData } from "@/lib/domain/esg-certificate";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { Locale } from "@/lib/i18n/types";
+import { downloadEsgCertificatePdf } from "@/lib/pdf/esg-pdf-generator";
 import { cn } from "@/lib/utils";
 import type { FoodCategory } from "@/lib/validators/listing";
 import type { EnrichedSurplusListing } from "@/services/listings";
@@ -69,7 +73,15 @@ function formatTimestamp(iso: string, locale: Locale): string {
   }).format(new Date(ms));
 }
 
-export function DonorListingsView() {
+export interface DonorListingsViewProps {
+  initialDemoListings?: EnrichedSurplusListing[];
+  demoMode?: boolean;
+}
+
+export function DonorListingsView({
+  initialDemoListings,
+  demoMode = false,
+}: DonorListingsViewProps = {}) {
   const { locale, dict } = useI18n();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DonorFilterTab>("all");
@@ -78,6 +90,7 @@ export function DonorListingsView() {
     null,
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [downloadingEsgId, setDownloadingEsgId] = useState<string | null>(null);
 
   const filterTabs: readonly { id: DonorFilterTab; label: string }[] = [
     { id: "all", label: dict.donor.tabs.all },
@@ -88,7 +101,8 @@ export function DonorListingsView() {
   ];
 
   const listingsQuery = useQuery({
-    queryKey: ["listings", "mine"],
+    queryKey: ["listings", "mine", demoMode ? "demo" : "live"],
+    enabled: !demoMode,
     queryFn: async () => {
       const response = await fetch("/api/listings?mine=true&include_expired=true&limit=100");
       const json = (await response.json()) as {
@@ -100,7 +114,26 @@ export function DonorListingsView() {
       }
       return json.listings;
     },
+    ...(initialDemoListings ? { initialData: initialDemoListings } : {}),
   });
+
+  async function handleDownloadEsg(listing: EnrichedSurplusListing) {
+    setActionError(null);
+    setDownloadingEsgId(listing.id);
+    try {
+      const payload = buildSingleListingEsgData({
+        listing,
+        donorOrganization: listing.donor?.organization_name ?? listing.donor?.full_name ?? null,
+        donorCoordinator: listing.donor?.full_name ?? null,
+        locale,
+      });
+      await downloadEsgCertificatePdf(payload);
+    } catch {
+      setActionError(dict.donor.loadErrorFallback);
+    } finally {
+      setDownloadingEsgId(null);
+    }
+  }
 
   const cancelListingMutation = useMutation({
     mutationFn: async (listingId: string) => {
@@ -125,7 +158,7 @@ export function DonorListingsView() {
   });
 
   const filteredListings = useMemo(() => {
-    const items = listingsQuery.data ?? [];
+    const items = demoMode ? (initialDemoListings ?? []) : (listingsQuery.data ?? []);
     switch (activeTab) {
       case "active":
         return items.filter(
@@ -145,7 +178,7 @@ export function DonorListingsView() {
       default:
         return items;
     }
-  }, [activeTab, listingsQuery.data]);
+  }, [activeTab, demoMode, initialDemoListings, listingsQuery.data]);
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6">
@@ -212,9 +245,9 @@ export function DonorListingsView() {
         />
       ) : null}
 
-      {listingsQuery.isLoading ? (
+      {!demoMode && listingsQuery.isLoading ? (
         <RescueFeedSkeleton rows={4} />
-      ) : listingsQuery.isError ? (
+      ) : !demoMode && listingsQuery.isError ? (
         <OperationalErrorState
           message={
             listingsQuery.error instanceof Error
@@ -253,8 +286,9 @@ export function DonorListingsView() {
                         item.active_claim.status === "en_route");
                     const canCancel =
                       item.effective_status === "available" || item.effective_status === "urgent";
+                    const isDelivered = item.effective_status === "delivered";
                     const isClosedOrDelivered =
-                      item.effective_status === "delivered" ||
+                      isDelivered ||
                       item.effective_status === "expired" ||
                       item.effective_status === "cancelled";
                     const categoryLabel =
@@ -303,7 +337,7 @@ export function DonorListingsView() {
                                 {dict.donor.showQr}
                               </Button>
                             ) : null}
-                            {canCancel ? (
+                            {canCancel && !demoMode ? (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -317,6 +351,34 @@ export function DonorListingsView() {
                                   aria-hidden="true"
                                 />
                                 {dict.donor.cancelListing}
+                              </Button>
+                            ) : null}
+                            {isDelivered ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                data-testid={`download-esg-cert-${item.id}`}
+                                className="border border-brand/30 bg-brand-mint text-brand hover:bg-brand-mint/80"
+                                disabled={downloadingEsgId === item.id}
+                                onClick={() => void handleDownloadEsg(item)}
+                              >
+                                {downloadingEsgId === item.id ? (
+                                  <Loader2
+                                    className="h-3.5 w-3.5 animate-spin"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <FileDown
+                                    className="h-3.5 w-3.5"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {downloadingEsgId === item.id
+                                  ? dict.donor.downloadingEsg
+                                  : dict.donor.downloadEsgCertificate}
                               </Button>
                             ) : null}
                             {isClosedOrDelivered ? (
@@ -364,8 +426,9 @@ export function DonorListingsView() {
                 (item.active_claim.status === "claimed" || item.active_claim.status === "en_route");
               const canCancel =
                 item.effective_status === "available" || item.effective_status === "urgent";
+              const isDelivered = item.effective_status === "delivered";
               const isClosedOrDelivered =
-                item.effective_status === "delivered" ||
+                isDelivered ||
                 item.effective_status === "expired" ||
                 item.effective_status === "cancelled";
 
@@ -420,7 +483,7 @@ export function DonorListingsView() {
                             {dict.donor.showQr}
                           </Button>
                         ) : null}
-                        {canCancel ? (
+                        {canCancel && !demoMode ? (
                           <Button
                             type="button"
                             variant="outline"
@@ -431,6 +494,29 @@ export function DonorListingsView() {
                           >
                             <Ban className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             {dict.donor.cancelListing}
+                          </Button>
+                        ) : null}
+                        {isDelivered ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="w-full border border-brand/30 bg-brand-mint text-brand hover:bg-brand-mint/80"
+                            disabled={downloadingEsgId === item.id}
+                            onClick={() => void handleDownloadEsg(item)}
+                          >
+                            {downloadingEsgId === item.id ? (
+                              <Loader2
+                                className="h-4 w-4 animate-spin"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                            {downloadingEsgId === item.id
+                              ? dict.donor.downloadingEsg
+                              : dict.donor.downloadEsgCertificate}
                           </Button>
                         ) : null}
                         {isClosedOrDelivered ? (
@@ -616,6 +702,18 @@ export function DonorListingsView() {
                 >
                   {dict.common.cancel}
                 </Button>
+                {selectedDetailListing.effective_status === "delivered" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="border border-brand/30 bg-brand-mint text-brand hover:bg-brand-mint/80"
+                    disabled={downloadingEsgId === selectedDetailListing.id}
+                    onClick={() => void handleDownloadEsg(selectedDetailListing)}
+                  >
+                    <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    {dict.donor.downloadEsgCertificate}
+                  </Button>
+                ) : null}
                 <Button asChild>
                   <Link href={`/dashboard/listings/new?duplicateFrom=${selectedDetailListing.id}`}>
                     <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

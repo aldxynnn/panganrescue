@@ -1,13 +1,17 @@
 "use client";
 
-import { ArrowRight, MapPin, Package, PlusCircle, Truck } from "lucide-react";
+import { ArrowRight, FileDown, Loader2, MapPin, Package, PlusCircle, Truck } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { UrgentSurplusAlertControl } from "@/components/features/alerts/urgent-surplus-alert-control";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import { ActionableEmptyState } from "@/components/features/states/async-states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildSummaryEsgData, type EsgSourceListing } from "@/lib/domain/esg-certificate";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { Dictionary } from "@/lib/i18n/types";
+import { downloadEsgCertificatePdf } from "@/lib/pdf/esg-pdf-generator";
 import type { StorageType, UserRole } from "@/types/database";
 
 export interface DashboardOverviewListing {
@@ -30,6 +34,9 @@ export interface DashboardOverviewViewProps {
     totalCo2SavedKg: number;
   };
   initialNowIso: string;
+  donorOrganization?: string | null;
+  donorCoordinator?: string | null;
+  donorDeliveredListings?: readonly EsgSourceListing[];
 }
 
 function getRolePrimaryCta(
@@ -55,9 +62,31 @@ export function DashboardOverviewView({
   totalActiveCount,
   impact,
   initialNowIso,
+  donorOrganization = null,
+  donorCoordinator = null,
+  donorDeliveredListings = [],
 }: DashboardOverviewViewProps) {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
   const primaryCta = getRolePrimaryCta(role, dict);
+  const [downloadingSummary, setDownloadingSummary] = useState(false);
+
+  const showDonorEsgSummary = role === "donor" || role === "admin";
+  const showUrgentAlerts = role === "recipient" || role === "courier" || role === "admin";
+
+  async function handleDownloadEsgSummary() {
+    setDownloadingSummary(true);
+    try {
+      const payload = buildSummaryEsgData({
+        listings: donorDeliveredListings,
+        donorOrganization,
+        donorCoordinator,
+        locale,
+      });
+      await downloadEsgCertificatePdf(payload);
+    } finally {
+      setDownloadingSummary(false);
+    }
+  }
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6">
@@ -70,19 +99,44 @@ export function DashboardOverviewView({
             {dict.dashboard.overviewTitle}
           </h1>
         </div>
-        <Button asChild className="shrink-0">
-          <Link href={primaryCta.href}>
-            {primaryCta.kind === "donor" ? (
-              <PlusCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            ) : primaryCta.kind === "courier" ? (
-              <Truck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            )}
-            {primaryCta.label}
-          </Link>
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {showDonorEsgSummary ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="download-esg-summary-btn"
+              className="border-brand/35 bg-brand-mint text-brand hover:bg-brand-mint/80"
+              disabled={downloadingSummary}
+              onClick={() => void handleDownloadEsgSummary()}
+            >
+              {downloadingSummary ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              {downloadingSummary
+                ? dict.dashboard.esgDownloading
+                : dict.dashboard.downloadEsgSummary}
+            </Button>
+          ) : null}
+
+          <Button asChild className="shrink-0">
+            <Link href={primaryCta.href}>
+              {primaryCta.kind === "donor" ? (
+                <PlusCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : primaryCta.kind === "courier" ? (
+                <Truck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              {primaryCta.label}
+            </Link>
+          </Button>
+        </div>
       </div>
+
+      {/* Recipient / Courier Urgent Surplus Realtime Alert Toggle */}
+      {showUrgentAlerts ? <UrgentSurplusAlertControl rescueHref="/dashboard/rescue" /> : null}
 
       {/* Telemetry Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
