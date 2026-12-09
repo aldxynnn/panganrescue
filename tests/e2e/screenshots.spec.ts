@@ -9,9 +9,11 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
     fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test("captures landing, rescue-map-desktop, impact-dashboard, and rescue-mobile", async ({
+  test("captures landing, rescue-map-desktop, impact-dashboard, engineering-showcase, and rescue-mobile", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
+
     // 1. Landing Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO corridor tiles)
     const desktopCtx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
@@ -24,26 +26,35 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
     ).toBeVisible({ timeout: 20_000 });
     await Promise.race([
       desktopPage.waitForLoadState("networkidle"),
-      desktopPage.waitForTimeout(5000),
+      desktopPage.waitForTimeout(6000),
     ]);
     await desktopPage.evaluate(() => document.fonts.ready);
-    await desktopPage.waitForTimeout(2000);
+    await desktopPage.waitForTimeout(2500);
     await desktopPage.screenshot({
       path: path.join(SCREENSHOT_DIR, "landing-desktop.png"),
       fullPage: true,
       animations: "disabled",
     });
 
-    // 2. Rescue Map Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO tiles)
+    // 2. Rescue Map Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO tiles & active marker clustering)
     await desktopPage.goto("/rescue", { waitUntil: "domcontentloaded" });
     await expect(
       desktopPage.locator('[data-testid="rescue-map-region"] canvas').first(),
     ).toBeVisible({ timeout: 20_000 });
     await Promise.race([
       desktopPage.waitForLoadState("networkidle"),
-      desktopPage.waitForTimeout(5000),
+      desktopPage.waitForTimeout(6000),
     ]);
-    await desktopPage.waitForTimeout(2000);
+    // Select 25 km radius so Jakarta/Tangerang corridor markers cluster visibly on the vector map
+    const radius25Btn = desktopPage.getByRole("button", { name: "25 km" });
+    if (await radius25Btn.isVisible().catch(() => false)) {
+      await radius25Btn.click();
+      await Promise.race([
+        desktopPage.waitForLoadState("networkidle"),
+        desktopPage.waitForTimeout(4000),
+      ]);
+    }
+    await desktopPage.waitForTimeout(2500);
     await desktopPage.screenshot({
       path: path.join(SCREENSHOT_DIR, "rescue-map-desktop.png"),
       fullPage: false,
@@ -55,15 +66,34 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
     await expect(desktopPage.locator("svg.recharts-surface").first()).toBeVisible({
       timeout: 15_000,
     });
-    await desktopPage.waitForTimeout(800);
+    await desktopPage.waitForTimeout(1000);
     await desktopPage.screenshot({
       path: path.join(SCREENSHOT_DIR, "impact-dashboard.png"),
       fullPage: true,
       animations: "disabled",
     });
+
+    // 4. Interactive Engineering Showcase (1440x900 @ 2x) AFTER race condition simulation
+    await desktopPage.goto("/engineering", { waitUntil: "networkidle" });
+    await expect(desktopPage.getByTestId("engineering-health-status")).toBeVisible({
+      timeout: 15_000,
+    });
+    await desktopPage.getByTestId("run-concurrency-sim-btn").click();
+    await expect(desktopPage.getByTestId("sim-result-request-a")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(desktopPage.getByTestId("sim-result-request-b")).toBeVisible({
+      timeout: 15_000,
+    });
+    await desktopPage.waitForTimeout(800);
+    await desktopPage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "engineering-showcase.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
     await desktopCtx.close();
 
-    // 4. Rescue Mobile (390x844 @ 2x with real map tiles)
+    // 5. Rescue Mobile (390x844 @ 2x with real map tiles)
     const mobileCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
@@ -75,9 +105,9 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
     ).toBeVisible({ timeout: 20_000 });
     await Promise.race([
       mobilePage.waitForLoadState("networkidle"),
-      mobilePage.waitForTimeout(5000),
+      mobilePage.waitForTimeout(6000),
     ]);
-    await mobilePage.waitForTimeout(2000);
+    await mobilePage.waitForTimeout(2500);
     await mobilePage
       .getByTestId("mobile-view-toggle")
       .evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
