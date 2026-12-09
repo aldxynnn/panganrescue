@@ -10,7 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DEFAULT_SEARCH_COORDINATES, type GeoCoordinate } from "@/lib/domain/matching";
+import {
+  DEFAULT_RADIUS_KM,
+  DEFAULT_SEARCH_COORDINATES,
+  type GeoCoordinate,
+} from "@/lib/domain/matching";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import type { NearbySurplusListing } from "@/services/matching";
@@ -136,7 +140,7 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
               fitBoundsKey={cityFilter}
               listings={filteredListings}
               center={corridorCenter}
-              radiusKm={15}
+              radiusKm={DEFAULT_RADIUS_KM}
               selectedListingId={activeListing?.id ?? null}
               onSelectListing={setSelectedId}
             />

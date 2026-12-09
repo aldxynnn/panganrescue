@@ -36,7 +36,7 @@ export const CORRIDOR_PRESETS: readonly CorridorPreset[] = [
 export const RADIUS_OPTIONS_KM = [3, 5, 10, 25] as const;
 export const MIN_RADIUS_KM = 1;
 export const MAX_RADIUS_KM = 100;
-export const DEFAULT_RADIUS_KM = 15;
+export const DEFAULT_RADIUS_KM = 10;
 
 const EARTH_RADIUS_KM = 6371;
 

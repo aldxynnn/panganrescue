@@ -2,14 +2,17 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Crosshair, Loader2, MapPin } from "lucide-react";
-import type {
-  GeoJSONSource,
-  Map as MapLibreMap,
-  Marker,
-  Popup,
-  StyleSpecification,
-} from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  MAP_CLUSTER_CONFIG,
+  URGENCY_HEX,
+  buildListingsGeoJson,
+  getClusterExpansionTargetZoom,
+  getNextStyleTier,
+  getStyleForTier,
+  type MapStyleTier,
+} from "@/lib/domain/map-clustering";
 import {
   CORRIDOR_PRESETS,
   RADIUS_OPTIONS_KM,
@@ -19,62 +22,29 @@ import {
 } from "@/lib/domain/matching";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { Dictionary } from "@/lib/i18n/types";
+import {
+  hasWebGLSupport,
+  loadMapLibreModule,
+  type MapLibreModule,
+} from "@/lib/map/maplibre-runtime";
 import { cn } from "@/lib/utils";
 import type { NearbySurplusListing } from "@/services/matching";
-import type { VisualUrgency } from "@/types/database";
-
-type MapLibreModule = typeof import("maplibre-gl");
-
-const OPENFREEMAP_POSITRON_STYLE = "https://tiles.openfreemap.org/styles/positron";
-
-const CARTO_POSITRON_RASTER_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    "carto-positron": {
-      type: "raster",
-      tiles: [
-        "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png",
-      ],
-      tileSize: 256,
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-    },
-  },
-  layers: [
-    {
-      id: "carto-positron-layer",
-      type: "raster",
-      source: "carto-positron",
-      minzoom: 0,
-      maxzoom: 20,
-    },
-  ],
-};
 
 const RADIUS_SOURCE_ID = "pr-search-radius-source";
 const RADIUS_FILL_LAYER_ID = "pr-search-radius-fill";
 const RADIUS_LINE_LAYER_ID = "pr-search-radius-line";
 
-const URGENCY_HEX: Readonly<Record<VisualUrgency, string>> = {
-  ok: "#15803D",
-  urgent: "#D97706",
-  critical: "#DC2626",
-  expired: "#6B7280",
-};
+const LISTINGS_SOURCE_ID = "pr-listings-source";
+const CLUSTER_HALO_LAYER_ID = "pr-cluster-halo";
+const CLUSTERS_LAYER_ID = "pr-clusters";
+const CLUSTER_COUNT_LAYER_ID = "pr-cluster-count";
+const UNCLUSTERED_HALO_LAYER_ID = "pr-unclustered-halo";
+const UNCLUSTERED_POINT_LAYER_ID = "pr-unclustered-point";
+const UNCLUSTERED_LABEL_LAYER_ID = "pr-unclustered-label";
 
-function hasWebGLSupport(): boolean {
-  if (typeof window === "undefined" || typeof document === "undefined") {
-    return false;
-  }
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
-}
+const STYLE_SWITCH_GRACE_MS = 700;
+const VECTOR_STYLE_TIMEOUT_MS = 6500;
+const RASTER_STYLE_TIMEOUT_MS = 10_000;
 
 function getZoomForRadiusKm(radiusKm: number): number {
   if (radiusKm <= 3) return 13.2;
@@ -125,7 +95,7 @@ function buildPopupElement(listing: NearbySurplusListing, dict: Dictionary): HTM
 
 function ensureRadiusOverlay(map: MapLibreMap, center: GeoCoordinate, radiusKm: number): void {
   try {
-    if (!map.isStyleLoaded()) {
+    if (!map.getStyle()) {
       return;
     }
 
@@ -164,70 +134,143 @@ function ensureRadiusOverlay(map: MapLibreMap, center: GeoCoordinate, radiusKm: 
       },
     });
   } catch {
-    // Non-fatal: map continues without overlay if style is mid-transition.
+    // Non-fatal: map continues without radius overlay if style is mid-transition.
   }
 }
 
-/**
- * Separates clustered markers in screen space (preview mode) so pins never visually overlap
- * at wide corridor zoom levels while snapping back to exact coordinates when zoomed in.
- */
-function applyMarkerAntiCollisionOffsets(
+function ensureClusteredListingsLayers(
   map: MapLibreMap,
-  store: Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>,
+  listings: readonly NearbySurplusListing[],
+  selectedListingId: string | null,
 ): void {
   try {
-    const entries = Array.from(store.values());
-    if (entries.length <= 1) {
-      for (const entry of entries) {
-        entry.marker.setOffset([0, 0]);
-      }
+    const style = map.getStyle();
+    if (!style) {
       return;
     }
 
-    const placed: Array<{ x: number; y: number }> = [];
-    const minDx = 54;
-    const minDy = 30;
+    const geojson = buildListingsGeoJson(listings, selectedListingId);
+    const existingSource = map.getSource(LISTINGS_SOURCE_ID) as GeoJSONSource | undefined;
 
-    for (const entry of entries) {
-      const lngLat = entry.marker.getLngLat();
-      const base = map.project([lngLat.lng, lngLat.lat]);
-      let offsetX = 0;
-      let offsetY = 0;
+    if (existingSource) {
+      existingSource.setData(geojson);
+    } else {
+      map.addSource(LISTINGS_SOURCE_ID, {
+        type: "geojson",
+        data: geojson,
+        cluster: MAP_CLUSTER_CONFIG.cluster,
+        clusterMaxZoom: MAP_CLUSTER_CONFIG.clusterMaxZoom,
+        clusterRadius: MAP_CLUSTER_CONFIG.clusterRadius,
+        clusterProperties: {
+          total_portions: ["+", ["get", "quantity_portions"]],
+          max_urgency_rank: ["max", ["get", "urgency_rank"]],
+        },
+      });
+    }
 
-      const collides = (cx: number, cy: number) =>
-        placed.some((p) => Math.abs(p.x - cx) < minDx && Math.abs(p.y - cy) < minDy);
+    if (!map.getLayer(CLUSTER_HALO_LAYER_ID)) {
+      map.addLayer({
+        id: CLUSTER_HALO_LAYER_ID,
+        type: "circle",
+        source: LISTINGS_SOURCE_ID,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": ["case", [">=", ["get", "max_urgency_rank"], 3], "#DC2626", "#0F5132"],
+          "circle-opacity": 0.16,
+          "circle-radius": ["step", ["get", "point_count"], 25, 4, 29, 8, 34],
+        },
+      });
+    }
 
-      if (collides(base.x, base.y)) {
-        const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
-          [0, -32],
-          [56, 0],
-          [0, 32],
-          [-56, 0],
-          [46, -30],
-          [-46, -30],
-          [46, 30],
-          [-46, 30],
-          [0, -64],
-          [0, 64],
-          [84, -20],
-          [-84, 20],
-        ];
+    if (!map.getLayer(CLUSTERS_LAYER_ID)) {
+      map.addLayer({
+        id: CLUSTERS_LAYER_ID,
+        type: "circle",
+        source: LISTINGS_SOURCE_ID,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": ["case", [">=", ["get", "max_urgency_rank"], 3], "#C2410C", "#0F5132"],
+          "circle-radius": ["step", ["get", "point_count"], 18, 4, 21, 8, 25],
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": "#FFFFFF",
+        },
+      });
+    }
 
-        for (const [dx, dy] of candidateOffsets) {
-          if (!collides(base.x + dx, base.y + dy)) {
-            offsetX = dx;
-            offsetY = dy;
-            break;
-          }
-        }
+    if (!map.getLayer(UNCLUSTERED_HALO_LAYER_ID)) {
+      map.addLayer({
+        id: UNCLUSTERED_HALO_LAYER_ID,
+        type: "circle",
+        source: LISTINGS_SOURCE_ID,
+        filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "is_selected"], 1]],
+        paint: {
+          "circle-color": ["get", "urgency_color"],
+          "circle-opacity": 0.22,
+          "circle-radius": 24,
+        },
+      });
+    }
+
+    if (!map.getLayer(UNCLUSTERED_POINT_LAYER_ID)) {
+      map.addLayer({
+        id: UNCLUSTERED_POINT_LAYER_ID,
+        type: "circle",
+        source: LISTINGS_SOURCE_ID,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": [
+            "case",
+            ["==", ["get", "is_selected"], 1],
+            ["get", "urgency_color"],
+            "#FFFFFF",
+          ],
+          "circle-radius": ["case", ["==", ["get", "is_selected"], 1], 18, 15],
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": ["get", "urgency_color"],
+        },
+      });
+    }
+
+    const styleHasGlyphs = typeof style.glyphs === "string" && style.glyphs.length > 0;
+    if (styleHasGlyphs) {
+      if (!map.getLayer(CLUSTER_COUNT_LAYER_ID)) {
+        map.addLayer({
+          id: CLUSTER_COUNT_LAYER_ID,
+          type: "symbol",
+          source: LISTINGS_SOURCE_ID,
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": ["get", "point_count_abbreviated"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 12,
+            "text-allow-overlap": true,
+          },
+          paint: {
+            "text-color": "#FFFFFF",
+          },
+        });
       }
 
-      entry.marker.setOffset([offsetX, offsetY]);
-      placed.push({ x: base.x + offsetX, y: base.y + offsetY });
+      if (!map.getLayer(UNCLUSTERED_LABEL_LAYER_ID)) {
+        map.addLayer({
+          id: UNCLUSTERED_LABEL_LAYER_ID,
+          type: "symbol",
+          source: LISTINGS_SOURCE_ID,
+          filter: ["!", ["has", "point_count"]],
+          layout: {
+            "text-field": ["get", "portions_label"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 10.5,
+            "text-allow-overlap": true,
+          },
+          paint: {
+            "text-color": ["case", ["==", ["get", "is_selected"], 1], "#FFFFFF", "#111827"],
+          },
+        });
+      }
     }
   } catch {
-    // Ignore transient projection failures during unmount.
+    // Non-fatal: style may be switching tiers; next style.load will re-attach layers.
   }
 }
 
@@ -270,7 +313,7 @@ function fitMapToListings(
   }
 
   map.fitBounds(bounds, {
-    padding: { top: 64, right: 64, bottom: 64, left: 64 },
+    padding: { top: 60, right: 60, bottom: 60, left: 60 },
     maxZoom: 12.6,
     duration,
     essential: true,
@@ -294,8 +337,8 @@ function projectFallbackCoordinate(
 }
 
 /**
- * Interactive Warm-Utility fallback corridor map shown when WebGL or MapLibre workers
- * are unavailable in the host browser/environment. Never breaks page hydration or controls.
+ * Interactive Warm-Utility fallback corridor map shown only when WebGL or MapLibre
+ * cannot initialize in the host browser/environment. Never breaks hydration or controls.
  */
 function CorridorPinFallback({
   listings,
@@ -439,19 +482,25 @@ function RescueMapInner({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const maplibreRef = useRef<MapLibreModule | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markersRef = useRef<
-    Map<string, { marker: Marker; popup: Popup | null; button: HTMLButtonElement }>
-  >(new Map());
   const centerMarkerRef = useRef<Marker | null>(null);
-  const fallbackAppliedRef = useRef(false);
-  const mapLoadedRef = useRef(false);
+  const activePopupRef = useRef<Popup | null>(null);
+
+  const styleTierRef = useRef<MapStyleTier>(0);
+  const styleSwitchedAtRef = useRef<number>(0);
+  const mapReadyRef = useRef<boolean>(false);
+
   const onSelectListingRef = useRef(onSelectListing);
   const listingsRef = useRef(listings);
+  const selectedIdRef = useRef(selectedListingId);
+  const prevSyncedSelectedIdRef = useRef<string | null>(selectedListingId);
   const centerRef = useRef(center);
+  const radiusKmRef = useRef(radiusKm);
+  const dictRef = useRef(dict);
 
   const [isLocating, setIsLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [styleTier, setStyleTier] = useState<MapStyleTier>(0);
   const [mapUnavailable, setMapUnavailable] = useState(false);
 
   useEffect(() => {
@@ -463,10 +512,22 @@ function RescueMapInner({
   }, [listings]);
 
   useEffect(() => {
+    selectedIdRef.current = selectedListingId;
+  }, [selectedListingId]);
+
+  useEffect(() => {
     centerRef.current = center;
   }, [center]);
 
-  // Lazily load maplibre-gl inside useEffect so route hydration never blocks on MapLibre or workers
+  useEffect(() => {
+    radiusKmRef.current = radiusKm;
+  }, [radiusKm]);
+
+  useEffect(() => {
+    dictRef.current = dict;
+  }, [dict]);
+
+  // Lazily load maplibre-gl inside useEffect with resilient 3-tier style fallback and native GeoJSON clustering
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) {
@@ -480,138 +541,208 @@ function RescueMapInner({
 
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
-    let styleFallbackTimer: number | null = null;
-    let unavailableTimer: number | null = null;
-    const markerStore = markersRef.current;
+    let watchdogTimer: number | null = null;
 
-    const clearWatchdogs = () => {
-      if (styleFallbackTimer !== null) {
-        window.clearTimeout(styleFallbackTimer);
-        styleFallbackTimer = null;
+    const clearWatchdog = () => {
+      if (watchdogTimer !== null) {
+        window.clearTimeout(watchdogTimer);
+        watchdogTimer = null;
       }
-      if (unavailableTimer !== null) {
-        window.clearTimeout(unavailableTimer);
-        unavailableTimer = null;
+    };
+
+    const showPopupForListing = (
+      maplibregl: MapLibreModule,
+      map: MapLibreMap,
+      listing: NearbySurplusListing,
+    ) => {
+      if (isPreview || listing.latitude === null || listing.longitude === null) {
+        return;
       }
+      activePopupRef.current?.remove();
+      activePopupRef.current = new maplibregl.Popup({
+        offset: 20,
+        maxWidth: "230px",
+        closeButton: true,
+        closeOnClick: false,
+        focusAfterOpen: false,
+      })
+        .setLngLat([listing.longitude, listing.latitude])
+        .setDOMContent(buildPopupElement(listing, dictRef.current))
+        .addTo(map);
     };
 
     void (async () => {
       try {
-        const imported = await import("maplibre-gl");
-        const maplibregl = (
-          "Map" in imported ? imported : (imported as { default?: MapLibreModule }).default
-        ) as MapLibreModule | undefined;
+        const maplibregl = await loadMapLibreModule();
         if (cancelled || !containerRef.current) {
           return;
         }
-        if (!maplibregl || typeof maplibregl.Map !== "function") {
+        if (!maplibregl) {
           setMapUnavailable(true);
           return;
         }
 
-        // Safely configure worker URL with fallback to MapLibre's built-in worker resolution
-        try {
-          if (typeof maplibregl.setWorkerUrl === "function") {
-            const workerUrl = new URL(
-              "maplibre-gl/dist/maplibre-gl-worker.mjs",
-              import.meta.url,
-            ).toString();
-            if (workerUrl) {
-              maplibregl.setWorkerUrl(workerUrl);
-            }
-          }
-        } catch {
-          // Fall back cleanly to MapLibre's default worker handling.
-        }
+        styleTierRef.current = 0;
+        styleSwitchedAtRef.current = Date.now();
+        mapReadyRef.current = false;
 
         const map = new maplibregl.Map({
           container: containerRef.current,
-          style: OPENFREEMAP_POSITRON_STYLE,
+          style: getStyleForTier(0),
           center: [centerRef.current.longitude, centerRef.current.latitude],
-          zoom: isPreview ? 10.5 : getZoomForRadiusKm(radiusKm),
+          zoom: isPreview ? 10.5 : getZoomForRadiusKm(radiusKmRef.current),
           attributionControl: { compact: true },
         });
 
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 
-        map.on("load", () => {
+        const scheduleWatchdog = (tier: MapStyleTier) => {
+          clearWatchdog();
+          const timeoutMs = tier === 2 ? RASTER_STYLE_TIMEOUT_MS : VECTOR_STYLE_TIMEOUT_MS;
+          watchdogTimer = window.setTimeout(() => {
+            if (cancelled || mapReadyRef.current) {
+              return;
+            }
+            const nextTier = getNextStyleTier(styleTierRef.current);
+            if (nextTier !== null) {
+              advanceStyleTier();
+            } else {
+              setMapUnavailable(true);
+            }
+          }, timeoutMs);
+        };
+
+        const advanceStyleTier = () => {
+          if (cancelled || mapReadyRef.current) {
+            return;
+          }
+          const nextTier = getNextStyleTier(styleTierRef.current);
+          if (nextTier === null) {
+            return;
+          }
+          styleTierRef.current = nextTier;
+          styleSwitchedAtRef.current = Date.now();
+          setStyleTier(nextTier);
+          try {
+            map.setStyle(getStyleForTier(nextTier));
+            scheduleWatchdog(nextTier);
+          } catch {
+            setMapUnavailable(true);
+          }
+        };
+
+        const syncStyleLayers = (shouldFitPreview: boolean) => {
           if (cancelled) return;
-          clearWatchdogs();
-          mapLoadedRef.current = true;
+          clearWatchdog();
+          mapReadyRef.current = true;
           setMapReady(true);
-          if (isPreview) {
+
+          if (!isPreview) {
+            ensureRadiusOverlay(map, centerRef.current, radiusKmRef.current);
+          }
+          ensureClusteredListingsLayers(map, listingsRef.current, selectedIdRef.current);
+
+          if (isPreview && shouldFitPreview) {
             fitMapToListings(maplibregl, map, listingsRef.current, centerRef.current, 0);
-            applyMarkerAntiCollisionOffsets(map, markersRef.current);
-          } else {
-            ensureRadiusOverlay(map, centerRef.current, radiusKm);
+          }
+        };
+
+        map.on("style.load", () => {
+          syncStyleLayers(true);
+        });
+
+        map.on("load", () => {
+          syncStyleLayers(true);
+        });
+
+        map.on("idle", () => {
+          if (!cancelled && !mapReadyRef.current) {
+            syncStyleLayers(true);
           }
         });
 
-        if (!isPreview) {
-          map.on("styledata", () => {
-            if (!cancelled) {
-              ensureRadiusOverlay(map, centerRef.current, radiusKm);
-            }
+        // Native cluster click: expand & zoom into the clicked cluster smoothly
+        map.on("click", CLUSTERS_LAYER_ID, (event) => {
+          const features = map.queryRenderedFeatures(event.point, {
+            layers: [CLUSTERS_LAYER_ID],
           });
-        } else {
-          map.on("zoomend", () => {
-            if (!cancelled) {
-              applyMarkerAntiCollisionOffsets(map, markersRef.current);
-            }
-          });
-          map.on("moveend", () => {
-            if (!cancelled) {
-              applyMarkerAntiCollisionOffsets(map, markersRef.current);
-            }
-          });
-        }
+          const clusterFeature = features[0];
+          const clusterId = clusterFeature?.properties?.cluster_id;
+          if (
+            !clusterFeature ||
+            typeof clusterId !== "number" ||
+            clusterFeature.geometry.type !== "Point"
+          ) {
+            return;
+          }
+          const source = map.getSource(LISTINGS_SOURCE_ID) as GeoJSONSource | undefined;
+          if (!source) {
+            return;
+          }
+          const coordinates = clusterFeature.geometry.coordinates as [number, number];
+          void source
+            .getClusterExpansionZoom(clusterId)
+            .then((expansionZoom) => {
+              if (cancelled) return;
+              map.easeTo({
+                center: coordinates,
+                zoom: getClusterExpansionTargetZoom(expansionZoom, map.getZoom()),
+                duration: 480,
+                essential: true,
+              });
+            })
+            .catch(() => {
+              // Ignore if cluster source changed mid-interaction.
+            });
+        });
+
+        // Unclustered listing point click: select listing and open detail popup
+        map.on("click", UNCLUSTERED_POINT_LAYER_ID, (event) => {
+          const feature = event.features?.[0];
+          const listingId = feature?.properties?.id;
+          if (typeof listingId !== "string") {
+            return;
+          }
+          onSelectListingRef.current(listingId);
+          const matched = listingsRef.current.find((item) => item.id === listingId);
+          if (matched) {
+            showPopupForListing(maplibregl, map, matched);
+          }
+        });
+
+        const setPointerCursor = () => {
+          map.getCanvas().style.cursor = "pointer";
+        };
+        const resetCursor = () => {
+          map.getCanvas().style.cursor = "";
+        };
+
+        map.on("mouseenter", CLUSTERS_LAYER_ID, setPointerCursor);
+        map.on("mouseleave", CLUSTERS_LAYER_ID, resetCursor);
+        map.on("mouseenter", UNCLUSTERED_POINT_LAYER_ID, setPointerCursor);
+        map.on("mouseleave", UNCLUSTERED_POINT_LAYER_ID, resetCursor);
 
         map.on("error", () => {
-          if (cancelled) return;
-          if (!fallbackAppliedRef.current) {
-            fallbackAppliedRef.current = true;
-            try {
-              map.setStyle(CARTO_POSITRON_RASTER_STYLE);
-            } catch {
-              setMapUnavailable(true);
-            }
-          } else if (!mapLoadedRef.current) {
-            setMapUnavailable(true);
+          if (cancelled || mapReadyRef.current) {
+            return;
+          }
+          // Ignore aborted requests emitted right after switching styles
+          if (Date.now() - styleSwitchedAtRef.current < STYLE_SWITCH_GRACE_MS) {
+            return;
+          }
+          if (getNextStyleTier(styleTierRef.current) !== null) {
+            advanceStyleTier();
           }
         });
 
         maplibreRef.current = maplibregl;
         mapRef.current = map;
-        // Trigger marker & camera effects now that the lazily loaded map instance exists
-        setMapReady(true);
-
-        // Watchdog timers: prevent blank cream canvas if vector tiles or worker stall silently
-        styleFallbackTimer = window.setTimeout(() => {
-          if (cancelled || mapLoadedRef.current || fallbackAppliedRef.current) {
-            return;
-          }
-          fallbackAppliedRef.current = true;
-          try {
-            map.setStyle(CARTO_POSITRON_RASTER_STYLE);
-          } catch {
-            setMapUnavailable(true);
-          }
-        }, 4500);
-
-        unavailableTimer = window.setTimeout(() => {
-          if (cancelled || mapLoadedRef.current) {
-            return;
-          }
-          setMapUnavailable(true);
-        }, 9500);
+        scheduleWatchdog(0);
 
         if (typeof ResizeObserver !== "undefined") {
           resizeObserver = new ResizeObserver(() => {
             try {
               map.resize();
-              if (isPreview) {
-                applyMarkerAntiCollisionOffsets(map, markersRef.current);
-              }
             } catch {
               // Ignore transient resize errors.
             }
@@ -627,18 +758,16 @@ function RescueMapInner({
 
     return () => {
       cancelled = true;
-      clearWatchdogs();
+      clearWatchdog();
       resizeObserver?.disconnect();
-      for (const entry of markerStore.values()) {
-        entry.popup?.remove();
-        entry.marker.remove();
-      }
-      markerStore.clear();
+      activePopupRef.current?.remove();
+      activePopupRef.current = null;
       centerMarkerRef.current?.remove();
       centerMarkerRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
       maplibreRef.current = null;
+      mapReadyRef.current = false;
       setMapReady(false);
     };
     // Intentionally initialize map once on mount; dynamic updates handled by dedicated effects
@@ -686,119 +815,76 @@ function RescueMapInner({
   useEffect(() => {
     const map = mapRef.current;
     const maplibregl = maplibreRef.current;
-    if (!map || !maplibregl || !isPreview) {
+    if (!map || !maplibregl || !isPreview || !mapReady) {
       return;
     }
 
     fitMapToListings(maplibregl, map, listings, { latitude: centerLat, longitude: centerLng }, 600);
   }, [isPreview, fitBoundsKey, listings, centerLat, centerLng, mapReady]);
 
-  // Synchronize listing pins and popups
+  // Synchronize native GeoJSON clustered source whenever listings or selection changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) {
+      return;
+    }
+
+    ensureClusteredListingsLayers(map, listings, selectedListingId);
+  }, [listings, selectedListingId, mapReady, styleTier]);
+
+  // Bidirectional sync: in full mode pan/zoom into newly selected listing and update popup copy
   useEffect(() => {
     const map = mapRef.current;
     const maplibregl = maplibreRef.current;
-    if (!map || !maplibregl) {
+    if (!map || !maplibregl || isPreview || !mapReady) {
       return;
     }
 
-    const store = markersRef.current;
-    for (const entry of store.values()) {
-      entry.popup?.remove();
-      entry.marker.remove();
+    if (!selectedListingId) {
+      prevSyncedSelectedIdRef.current = null;
+      activePopupRef.current?.remove();
+      activePopupRef.current = null;
+      return;
     }
-    store.clear();
 
-    for (const listing of listings) {
-      if (listing.latitude === null || listing.longitude === null) {
-        continue;
-      }
+    const selectionChanged = prevSyncedSelectedIdRef.current !== selectedListingId;
+    prevSyncedSelectedIdRef.current = selectedListingId;
 
-      const isSelected = listing.id === selectedListingId;
-      const color = URGENCY_HEX[listing.visual_urgency];
+    const selected = listings.find((item) => item.id === selectedListingId);
+    if (!selected || selected.latitude === null || selected.longitude === null) {
+      activePopupRef.current?.remove();
+      activePopupRef.current = null;
+      return;
+    }
 
-      const button = document.createElement("button");
-      button.type = "button";
-      button.setAttribute(
-        "aria-label",
-        `${listing.title}, ${listing.quantity_portions} ${dict.common.portionsUnit}`,
-      );
-      button.setAttribute("aria-pressed", String(isSelected));
-      button.className = cn(
-        "flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold transition-all duration-200 cursor-pointer shadow-sm",
-        listing.visual_urgency === "critical" && "pr-pin-critical",
-        isSelected
-          ? "scale-110 z-20 ring-2 ring-[#0F5132]/30 ring-offset-1"
-          : "hover:scale-105 z-10",
-      );
-      button.style.backgroundColor = isSelected ? color : "#FFFFFF";
-      button.style.borderColor = color;
-      button.style.color = isSelected ? "#FFFFFF" : "#111827";
-
-      const dot = document.createElement("span");
-      dot.className = "h-2 w-2 rounded-full shrink-0";
-      dot.style.backgroundColor = isSelected ? "#FFFFFF" : color;
-      button.appendChild(dot);
-
-      const label = document.createElement("span");
-      label.textContent = `${listing.quantity_portions}p`;
-      button.appendChild(label);
-
-      const popup = isPreview
-        ? null
-        : new maplibregl.Popup({
-            offset: 18,
-            maxWidth: "230px",
-            closeButton: true,
-            closeOnClick: false,
-            focusAfterOpen: false,
-          }).setDOMContent(buildPopupElement(listing, dict));
-
-      button.addEventListener("click", (event) => {
-        event.stopPropagation();
-        onSelectListingRef.current(listing.id);
+    if (selectionChanged) {
+      const currentZoom = map.getZoom();
+      map.easeTo({
+        center: [selected.longitude, selected.latitude],
+        zoom: currentZoom < 14.2 ? 14.5 : currentZoom,
+        duration: 450,
+        essential: true,
       });
 
-      const marker = new maplibregl.Marker({ element: button, anchor: "center" }).setLngLat([
-        listing.longitude,
-        listing.latitude,
-      ]);
-
-      if (popup) {
-        marker.setPopup(popup);
-      }
-
-      marker.addTo(map);
-      store.set(listing.id, { marker, popup, button });
-    }
-
-    if (isPreview) {
-      applyMarkerAntiCollisionOffsets(map, store);
-    }
-  }, [listings, selectedListingId, locale, dict, isPreview, mapReady]);
-
-  // Bidirectional sync: in full mode pan to selected listing and open its popup
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !selectedListingId || isPreview) {
+      activePopupRef.current?.remove();
+      activePopupRef.current = new maplibregl.Popup({
+        offset: 20,
+        maxWidth: "230px",
+        closeButton: true,
+        closeOnClick: false,
+        focusAfterOpen: false,
+      })
+        .setLngLat([selected.longitude, selected.latitude])
+        .setDOMContent(buildPopupElement(selected, dict))
+        .addTo(map);
       return;
     }
 
-    const store = markersRef.current;
-    for (const [id, entry] of store.entries()) {
-      if (id === selectedListingId) {
-        const lngLat = entry.marker.getLngLat();
-        map.easeTo({
-          center: [lngLat.lng, lngLat.lat],
-          duration: 450,
-        });
-        if (entry.popup && !entry.popup.isOpen()) {
-          entry.marker.togglePopup();
-        }
-      } else if (entry.popup?.isOpen()) {
-        entry.popup.remove();
-      }
+    // If locale changed while a popup is open, re-render its localized copy without moving the camera
+    if (activePopupRef.current?.isOpen()) {
+      activePopupRef.current.setDOMContent(buildPopupElement(selected, dict));
     }
-  }, [selectedListingId, isPreview, mapReady]);
+  }, [selectedListingId, listings, isPreview, mapReady, locale, dict]);
 
   function handleNearMe() {
     if (!onCenterChange) {
@@ -951,6 +1037,8 @@ function RescueMapInner({
           <div
             ref={containerRef}
             data-testid="rescue-map-region"
+            data-clustered="true"
+            data-style-tier={String(styleTier)}
             className="h-full w-full"
             role="region"
             aria-label={dict.rescue.interactiveMapAria}
