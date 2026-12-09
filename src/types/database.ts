@@ -280,6 +280,53 @@ export type ReseedDemoSummary = {
   executed_at: string;
 };
 
+export type AuditActorRole = UserRole | "system" | "service_role";
+
+export type AuditEntityType = "surplus_listing" | "claim" | "profile" | "corridor_demo" | "system";
+
+export type AuditLogRow = {
+  id: string;
+  created_at: string;
+  actor_id: string | null;
+  actor_role: AuditActorRole;
+  action: string;
+  entity_type: AuditEntityType;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+};
+
+export type AuditLogInsert = {
+  id?: string;
+  created_at?: string;
+  actor_id?: string | null;
+  actor_role?: AuditActorRole;
+  action: string;
+  entity_type: AuditEntityType;
+  entity_id?: string | null;
+  metadata?: Record<string, unknown>;
+};
+
+export type AuditLogUpdate = {
+  metadata?: Record<string, unknown>;
+};
+
+export type SystemHealthTelemetry = {
+  postgis_ready: boolean;
+  active_listings_count: number;
+  active_urgent_count: number;
+  nearby_corridor_count: number;
+  total_verified_rescues: number;
+  checked_at: string;
+};
+
+export type ConcurrencySimAttemptResult = {
+  acquired: boolean;
+  http_status: number;
+  outcome_code: "LOCK_ACQUIRED" | "DOUBLE_CLAIM_PREVENTED" | "SLOT_NOT_FOUND";
+  lock_wait_ms: number;
+  duration_ms: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -344,6 +391,12 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      audit_logs: {
+        Row: AuditLogRow;
+        Insert: AuditLogInsert;
+        Update: AuditLogUpdate;
+        Relationships: [];
       };
     };
     Views: {
@@ -411,6 +464,30 @@ export type Database = {
       reseed_demo_corridor_listings: {
         Args: Record<PropertyKey, never>;
         Returns: ReseedDemoSummary;
+      };
+      get_system_health_telemetry: {
+        Args: Record<PropertyKey, never>;
+        Returns: SystemHealthTelemetry;
+      };
+      init_concurrency_sim_slot: {
+        Args: {
+          p_run_id: string;
+        };
+        Returns: boolean;
+      };
+      attempt_concurrency_sim_claim: {
+        Args: {
+          p_run_id: string;
+          p_actor_label: string;
+          p_hold_ms?: number;
+        };
+        Returns: ConcurrencySimAttemptResult;
+      };
+      cleanup_concurrency_sim_slot: {
+        Args: {
+          p_run_id: string;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

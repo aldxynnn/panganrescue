@@ -24,3 +24,6 @@ test-results/
 .DS_Store
 Thumbs.db
 debug.log
+
+# Local Supabase CLI link metadata
+supabase/.temp/

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { getSupabasePublicEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
 
