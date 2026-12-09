@@ -255,6 +255,19 @@ export type PublicImpactSummary = {
   recent_rescues: RecentVerifiedRescue[];
 };
 
+export type ReseedDemoSummary = {
+  ok: boolean;
+  skipped_reason?: string;
+  cleaned_junk_listings: number;
+  cleaned_junk_claims: number;
+  cleaned_junk_impact_events: number;
+  expired_stale_listings: number;
+  reseeded_listings: number;
+  active_listings_count: number;
+  active_urgent_count: number;
+  executed_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -380,6 +393,10 @@ export type Database = {
           p_ids: string[];
         };
         Returns: ProfileDirectoryRow[];
+      };
+      reseed_demo_corridor_listings: {
+        Args: Record<PropertyKey, never>;
+        Returns: ReseedDemoSummary;
       };
     };
     Enums: {
