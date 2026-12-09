@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UrgentSurplusAlertControl } from "@/components/features/alerts/urgent-surplus-alert-control";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import {
   ActionableEmptyState,
@@ -60,6 +61,7 @@ import {
   formatDistanceKm,
   type GeoCoordinate,
 } from "@/lib/domain/matching";
+import { buildHaversineRouteEta, type RouteEtaResult } from "@/lib/domain/route-eta";
 import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import { FOOD_CATEGORIES, STORAGE_TYPES, type FoodCategory } from "@/lib/validators/listing";
@@ -239,6 +241,52 @@ export function RescueWorkspace({
     [filteredListings, selectedListingId],
   );
 
+  const selectedRouteQuery = useQuery({
+    queryKey: [
+      "route-eta",
+      "rescue-map",
+      center.latitude.toFixed(4),
+      center.longitude.toFixed(4),
+      selectedListing?.latitude?.toFixed(4) ?? "none",
+      selectedListing?.longitude?.toFixed(4) ?? "none",
+    ],
+    enabled:
+      selectedListing !== null &&
+      selectedListing.latitude !== null &&
+      selectedListing.longitude !== null,
+    queryFn: async (): Promise<RouteEtaResult | null> => {
+      if (
+        !selectedListing ||
+        selectedListing.latitude === null ||
+        selectedListing.longitude === null
+      ) {
+        return null;
+      }
+      const dest: GeoCoordinate = {
+        latitude: selectedListing.latitude,
+        longitude: selectedListing.longitude,
+      };
+      try {
+        const params = new URLSearchParams({
+          originLat: String(center.latitude),
+          originLng: String(center.longitude),
+          destLat: String(dest.latitude),
+          destLng: String(dest.longitude),
+        });
+        const response = await fetch(`/api/route-eta?${params.toString()}`);
+        if (!response.ok) {
+          return buildHaversineRouteEta(center, dest);
+        }
+        const json = (await response.json()) as { route?: RouteEtaResult };
+        return json.route ?? buildHaversineRouteEta(center, dest);
+      } catch {
+        return buildHaversineRouteEta(center, dest);
+      }
+    },
+    staleTime: 60_000,
+    retry: 0,
+  });
+
   // Keep selected listing valid as filters change
   useEffect(() => {
     if (filteredListings.length === 0) {
@@ -393,6 +441,14 @@ export function RescueWorkspace({
         </div>
       </div>
 
+      {/* Realtime Urgent Surplus Opt-In Alert Toggle */}
+      <UrgentSurplusAlertControl
+        center={center}
+        radiusKm={radiusKm}
+        onSelectListingId={handleSelectFromMap}
+        rescueHref={mode === "dashboard" ? "/dashboard/rescue" : "/rescue"}
+      />
+
       {/* Filter Strip */}
       <Card className="w-full min-w-0 overflow-hidden">
         <CardContent className="grid min-w-0 gap-3 p-3.5 sm:grid-cols-3">
@@ -509,6 +565,7 @@ export function RescueWorkspace({
             onSelectListing={handleSelectFromMap}
             onCenterChange={handleCenterChange}
             onRadiusChange={setRadiusKm}
+            routeOverlay={selectedRouteQuery.data ?? null}
           />
         </div>
 

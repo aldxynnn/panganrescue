@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Crosshair, Loader2, MapPin } from "lucide-react";
+import { Clock, Crosshair, Loader2, MapPin, Route } from "lucide-react";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -20,6 +20,7 @@ import {
   formatDistanceKm,
   type GeoCoordinate,
 } from "@/lib/domain/matching";
+import type { RouteEtaResult } from "@/lib/domain/route-eta";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { Dictionary } from "@/lib/i18n/types";
 import {
@@ -33,6 +34,10 @@ import type { NearbySurplusListing } from "@/services/matching";
 const RADIUS_SOURCE_ID = "pr-search-radius-source";
 const RADIUS_FILL_LAYER_ID = "pr-search-radius-fill";
 const RADIUS_LINE_LAYER_ID = "pr-search-radius-line";
+
+const ACTIVE_ROUTE_SOURCE_ID = "pr-active-route-source";
+const ACTIVE_ROUTE_CASING_LAYER_ID = "pr-active-route-casing";
+const ACTIVE_ROUTE_LINE_LAYER_ID = "pr-active-route-line";
 
 const LISTINGS_SOURCE_ID = "pr-listings-source";
 const CLUSTER_HALO_LAYER_ID = "pr-cluster-halo";
@@ -135,6 +140,96 @@ function ensureRadiusOverlay(map: MapLibreMap, center: GeoCoordinate, radiusKm: 
     });
   } catch {
     // Non-fatal: map continues without radius overlay if style is mid-transition.
+  }
+}
+
+function ensureActiveRouteOverlay(map: MapLibreMap, route: RouteEtaResult | null): void {
+  try {
+    if (!map.getStyle()) {
+      return;
+    }
+
+    const emptyCollection = {
+      type: "FeatureCollection" as const,
+      features: [] as Array<{
+        type: "Feature";
+        properties: Record<string, string>;
+        geometry: { type: "LineString"; coordinates: [number, number][] };
+      }>,
+    };
+
+    const data =
+      route && route.coordinates.length >= 2
+        ? {
+            type: "FeatureCollection" as const,
+            features: [
+              {
+                type: "Feature" as const,
+                properties: { source: route.source },
+                geometry: {
+                  type: "LineString" as const,
+                  coordinates: route.coordinates,
+                },
+              },
+            ],
+          }
+        : emptyCollection;
+
+    const existingSource = map.getSource(ACTIVE_ROUTE_SOURCE_ID) as GeoJSONSource | undefined;
+    if (existingSource) {
+      existingSource.setData(data);
+    } else {
+      map.addSource(ACTIVE_ROUTE_SOURCE_ID, {
+        type: "geojson",
+        data,
+      });
+    }
+
+    const beforeLayer = map.getLayer(CLUSTER_HALO_LAYER_ID) ? CLUSTER_HALO_LAYER_ID : undefined;
+
+    if (!map.getLayer(ACTIVE_ROUTE_CASING_LAYER_ID)) {
+      map.addLayer(
+        {
+          id: ACTIVE_ROUTE_CASING_LAYER_ID,
+          type: "line",
+          source: ACTIVE_ROUTE_SOURCE_ID,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": "#FFFFFF",
+            "line-width": 5.5,
+            "line-opacity": 0.9,
+          },
+        },
+        beforeLayer,
+      );
+    }
+
+    if (!map.getLayer(ACTIVE_ROUTE_LINE_LAYER_ID)) {
+      map.addLayer(
+        {
+          id: ACTIVE_ROUTE_LINE_LAYER_ID,
+          type: "line",
+          source: ACTIVE_ROUTE_SOURCE_ID,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": "#0F5132",
+            "line-width": 3,
+            "line-opacity": 0.9,
+          },
+        },
+        beforeLayer,
+      );
+    }
+
+    if (route && map.getLayer(ACTIVE_ROUTE_LINE_LAYER_ID)) {
+      map.setPaintProperty(
+        ACTIVE_ROUTE_LINE_LAYER_ID,
+        "line-dasharray",
+        route.source === "haversine_fallback" ? [2.5, 2] : [1, 0],
+      );
+    }
+  } catch {
+    // Non-fatal: style may be transitioning.
   }
 }
 
@@ -462,6 +557,7 @@ export interface RescueMapProps {
   onRadiusChange?: (radiusKm: number) => void;
   mode?: "full" | "preview";
   fitBoundsKey?: string;
+  routeOverlay?: RouteEtaResult | null;
   className?: string;
 }
 
@@ -475,6 +571,7 @@ function RescueMapInner({
   onRadiusChange,
   mode = "full",
   fitBoundsKey,
+  routeOverlay = null,
   className,
 }: RescueMapProps) {
   const { locale, dict } = useI18n();
@@ -495,6 +592,7 @@ function RescueMapInner({
   const prevSyncedSelectedIdRef = useRef<string | null>(selectedListingId);
   const centerRef = useRef(center);
   const radiusKmRef = useRef(radiusKm);
+  const routeOverlayRef = useRef(routeOverlay);
   const dictRef = useRef(dict);
 
   const [isLocating, setIsLocating] = useState(false);
@@ -522,6 +620,10 @@ function RescueMapInner({
   useEffect(() => {
     radiusKmRef.current = radiusKm;
   }, [radiusKm]);
+
+  useEffect(() => {
+    routeOverlayRef.current = routeOverlay;
+  }, [routeOverlay]);
 
   useEffect(() => {
     dictRef.current = dict;
@@ -641,6 +743,9 @@ function RescueMapInner({
             ensureRadiusOverlay(map, centerRef.current, radiusKmRef.current);
           }
           ensureClusteredListingsLayers(map, listingsRef.current, selectedIdRef.current);
+          if (!isPreview) {
+            ensureActiveRouteOverlay(map, routeOverlayRef.current);
+          }
 
           if (isPreview && shouldFitPreview) {
             fitMapToListings(maplibregl, map, listingsRef.current, centerRef.current, 0);
@@ -831,6 +936,16 @@ function RescueMapInner({
 
     ensureClusteredListingsLayers(map, listings, selectedListingId);
   }, [listings, selectedListingId, mapReady, styleTier]);
+
+  // Synchronize route polyline overlay in full rescue mode
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || isPreview) {
+      return;
+    }
+
+    ensureActiveRouteOverlay(map, routeOverlay);
+  }, [routeOverlay, mapReady, isPreview, styleTier]);
 
   // Bidirectional sync: in full mode pan/zoom into newly selected listing and update popup copy
   useEffect(() => {
@@ -1058,6 +1173,29 @@ function RescueMapInner({
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
               &gt;4h
+            </span>
+          </div>
+        ) : null}
+
+        {!isPreview && routeOverlay ? (
+          <div
+            data-testid="rescue-map-eta-pill"
+            className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/30 bg-surface/95 px-2.5 py-1.5 font-mono text-[11px] text-ink-primary tabular-nums"
+          >
+            <span className="inline-flex items-center gap-1 font-semibold text-brand">
+              <Route className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {routeOverlay.distanceKm.toFixed(1)} km
+            </span>
+            <span className="text-border">|</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-ink-primary">
+              <Clock className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
+              {dict.routing.etaLabel} {routeOverlay.durationMinutes} {dict.routing.minutesUnit}
+            </span>
+            <span className="hidden text-[10px] text-ink-secondary sm:inline">
+              •{" "}
+              {routeOverlay.source === "osrm"
+                ? dict.routing.sourceOsrm
+                : dict.routing.sourceFallback}
             </span>
           </div>
         ) : null}
