@@ -15,10 +15,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
+import { LocationPinPicker } from "@/components/features/map/location-pin-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_SEARCH_COORDINATES } from "@/lib/domain/matching";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -69,16 +71,23 @@ export default function RegisterPage() {
       fullName: "",
       email: "",
       password: "",
+      confirmPassword: "",
       role: "recipient",
       organizationType: "street_outreach",
       organizationName: "",
       phone: "",
       address: "",
+      latitude: DEFAULT_SEARCH_COORDINATES.latitude,
+      longitude: DEFAULT_SEARCH_COORDINATES.longitude,
+      acceptTerms: false,
     },
   });
 
   const selectedRole = watch("role");
   const selectedOrgType = watch("organizationType");
+  const watchedAddress = watch("address");
+  const watchedLatitude = watch("latitude");
+  const watchedLongitude = watch("longitude");
 
   async function onSubmit(values: RegisterInput) {
     setServerError(null);
@@ -95,6 +104,8 @@ export default function RegisterPage() {
             organization_name: values.organizationName || null,
             phone: values.phone || null,
             address: values.address,
+            latitude: values.latitude,
+            longitude: values.longitude,
           },
         },
       });
@@ -104,7 +115,20 @@ export default function RegisterPage() {
         return;
       }
 
-      if (data.session) {
+      if (data.session && data.user) {
+        // Belt-and-suspenders: persist PostGIS geography point directly if session is active immediately
+        try {
+          await supabase
+            .from("profiles")
+            .update({
+              address: values.address,
+              location: `SRID=4326;POINT(${values.longitude} ${values.latitude})`,
+            })
+            .eq("id", data.user.id);
+        } catch {
+          // Non-fatal: handle_new_user() trigger also populates location from user metadata.
+        }
+
         router.push("/dashboard");
         router.refresh();
         return;
@@ -180,6 +204,7 @@ export default function RegisterPage() {
                         <button
                           key={option.value}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             setValue("role", option.value, { shouldValidate: true });
                             if (option.value === "courier") {
@@ -306,32 +331,104 @@ export default function RegisterPage() {
                   </div>
                 </div>
 
+                {/* Operational Address + Map Pin Picker + Geocoding Autocomplete */}
                 <div className="space-y-1.5">
                   <Label htmlFor="address">{dict.auth.addressLabel}</Label>
-                  <Input
+                  <p className="text-xs text-ink-secondary">{dict.auth.pinPicker.searchHint}</p>
+                  <LocationPinPicker
                     id="address"
-                    placeholder={dict.auth.addressPlaceholder}
-                    {...register("address")}
+                    address={watchedAddress}
+                    latitude={watchedLatitude}
+                    longitude={watchedLongitude}
+                    onAddressChange={(nextAddress) =>
+                      setValue("address", nextAddress, { shouldValidate: true, shouldDirty: true })
+                    }
+                    onCoordinatesChange={(lat, lng) => {
+                      setValue("latitude", lat, { shouldValidate: true, shouldDirty: true });
+                      setValue("longitude", lng, { shouldValidate: true, shouldDirty: true });
+                    }}
+                    errorMessage={
+                      errors.address?.message ??
+                      errors.latitude?.message ??
+                      errors.longitude?.message
+                    }
                   />
-                  {errors.address ? (
-                    <p className="text-xs font-medium text-status-critical">
-                      {errors.address.message}
-                    </p>
-                  ) : null}
                 </div>
 
+                {/* Password + Confirm Password */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={dict.auth.passwordPlaceholder}
+                      {...register("password")}
+                    />
+                    {errors.password ? (
+                      <p className="text-xs font-medium text-status-critical">
+                        {errors.password.message}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="confirmPassword">
+                      {dict.auth.registerConfirmPasswordLabel}
+                    </Label>
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={dict.auth.registerConfirmPasswordPlaceholder}
+                      {...register("confirmPassword")}
+                    />
+                    {errors.confirmPassword ? (
+                      <p className="text-xs font-medium text-status-critical">
+                        {errors.confirmPassword.message}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Terms & Conditions Consent Checkbox */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder={dict.auth.passwordPlaceholder}
-                    {...register("password")}
-                  />
-                  {errors.password ? (
+                  <label
+                    htmlFor="acceptTerms"
+                    className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-border bg-subtle/50 p-3 text-xs leading-relaxed text-ink-secondary transition-colors hover:border-brand/50"
+                  >
+                    <input
+                      id="acceptTerms"
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-[#0F5132] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      {...register("acceptTerms")}
+                    />
+                    <span>
+                      {dict.auth.acceptTermsPrefix}{" "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-brand hover:underline"
+                      >
+                        {dict.auth.termsLink}
+                      </Link>{" "}
+                      {dict.auth.acceptTermsAnd}{" "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-brand hover:underline"
+                      >
+                        {dict.auth.privacyLink}
+                      </Link>{" "}
+                      {dict.auth.acceptTermsSuffix}
+                    </span>
+                  </label>
+                  {errors.acceptTerms ? (
                     <p className="text-xs font-medium text-status-critical">
-                      {errors.password.message}
+                      {errors.acceptTerms.message}
                     </p>
                   ) : null}
                 </div>

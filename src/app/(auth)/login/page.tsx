@@ -184,7 +184,15 @@ function LoginFormContent() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    {dict.auth.forgotPasswordLink}
+                  </Link>
+                </div>
                 <Input
                   id="password"
                   type="password"
