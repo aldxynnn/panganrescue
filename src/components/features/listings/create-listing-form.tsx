@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Clock,
+  Copy,
   Crosshair,
   ImagePlus,
   Loader2,
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { estimateMealsFromWeightKg } from "@/lib/domain/impact";
+import type { DuplicateListingPrefill } from "@/lib/domain/listing-prefill";
 import { validateImageUploadMeta } from "@/lib/domain/upload";
 import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
@@ -79,7 +81,15 @@ function getDefaultSafeUntilIso(hours = 4): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
-export function CreateListingForm({ defaultAddress }: { defaultAddress?: string | null }) {
+export function CreateListingForm({
+  defaultAddress,
+  initialPrefill = null,
+  duplicatedFromTitle = null,
+}: {
+  defaultAddress?: string | null;
+  initialPrefill?: DuplicateListingPrefill | null;
+  duplicatedFromTitle?: string | null;
+}) {
   const { dict } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -100,17 +110,17 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
   } = useForm<CreateListingInput>({
     resolver: zodResolver(createListingSchema),
     defaultValues: {
-      title: "",
-      foodCategory: "prepared_meal",
-      storageType: "chilled",
-      quantityPortions: 40,
-      weightKg: 16,
-      safeUntil: getDefaultSafeUntilIso(4),
-      pickupAddress: defaultAddress ?? "",
-      latitude: -6.1823,
-      longitude: 106.8342,
-      imageUrl: "",
-      safetyNotes: "",
+      title: initialPrefill?.title ?? "",
+      foodCategory: initialPrefill?.foodCategory ?? "prepared_meal",
+      storageType: initialPrefill?.storageType ?? "chilled",
+      quantityPortions: initialPrefill?.quantityPortions ?? 40,
+      weightKg: initialPrefill?.weightKg ?? 16,
+      safeUntil: initialPrefill?.safeUntil ?? getDefaultSafeUntilIso(4),
+      pickupAddress: initialPrefill?.pickupAddress ?? defaultAddress ?? "",
+      latitude: initialPrefill?.latitude ?? -6.1823,
+      longitude: initialPrefill?.longitude ?? 106.8342,
+      imageUrl: initialPrefill?.imageUrl ?? "",
+      safetyNotes: initialPrefill?.safetyNotes ?? "",
     },
   });
 
@@ -245,6 +255,25 @@ export function CreateListingForm({ defaultAddress }: { defaultAddress?: string 
           <LiveCountdownBadge safeUntil={watchedSafeUntil} size="md" />
         ) : null}
       </div>
+
+      {duplicatedFromTitle ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-brand/30 bg-brand-mint px-4 py-3 text-xs text-ink-primary"
+        >
+          <Copy
+            className="mt-0.5 h-4 w-4 shrink-0 text-brand"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <p className="font-semibold text-brand">
+              {dict.donor.prefillBannerTitle}: {duplicatedFromTitle}
+            </p>
+            <p className="mt-0.5 text-ink-secondary">{dict.donor.prefillBannerDesc}</p>
+          </div>
+        </div>
+      ) : null}
 
       {submitError ? (
         <div

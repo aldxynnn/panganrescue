@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PublicFooter } from "@/components/features/layout/public-footer";
 import { PublicHeader } from "@/components/features/layout/public-header";
 import { RescueWorkspace } from "@/components/features/rescue/rescue-workspace";
 import { DEFAULT_RADIUS_KM, DEFAULT_SEARCH_COORDINATES } from "@/lib/domain/matching";
@@ -92,9 +93,9 @@ export default async function PublicRescuePage() {
   const { userRole, listings, source, nowIso } = await loadPublicRescueInitialState();
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/rescue" isAuthenticated={userRole !== null} />
-      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6">
         <RescueWorkspace
           mode="public"
           userRole={userRole}
@@ -103,6 +104,7 @@ export default async function PublicRescuePage() {
           initialNowIso={nowIso}
         />
       </main>
+      <PublicFooter />
     </div>
   );
 }

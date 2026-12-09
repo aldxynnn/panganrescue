@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -63,7 +62,6 @@ export function I18nProvider({
   initialLocale: Locale;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   // Post-hydration sync: if no cookie was set yet but localStorage holds a valid preference, apply it cleanly.
@@ -79,7 +77,6 @@ export function I18nProvider({
         if (isLocale(stored) && stored !== locale) {
           persistLocalePreference(stored);
           setLocaleState(stored);
-          router.refresh();
           return;
         }
       } catch {
@@ -87,19 +84,13 @@ export function I18nProvider({
       }
       persistLocalePreference(locale);
     }
-  }, [locale, router]);
+  }, [locale]);
 
-  const setLocale = useCallback(
-    (next: Locale) => {
-      if (next === locale) {
-        return;
-      }
-      persistLocalePreference(next);
-      setLocaleState(next);
-      router.refresh();
-    },
-    [locale, router],
-  );
+  // Synchronous, zero-flicker locale switch across header, hero, KPI cards, maps, and footer.
+  const setLocale = useCallback((next: Locale) => {
+    persistLocalePreference(next);
+    setLocaleState((prev) => (prev === next ? prev : next));
+  }, []);
 
   const value = useMemo<I18nContextValue>(
     () => ({

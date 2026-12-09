@@ -1,7 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, MapPin, Package, PlusCircle, QrCode, RefreshCw } from "lucide-react";
+import {
+  Ban,
+  Copy,
+  Eye,
+  MapPin,
+  Package,
+  PlusCircle,
+  QrCode,
+  RefreshCw,
+  Thermometer,
+} from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
@@ -18,10 +29,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { Locale } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 import type { FoodCategory } from "@/lib/validators/listing";
 import type { EnrichedSurplusListing } from "@/services/listings";
@@ -45,11 +58,25 @@ function getStatusBadgeVariant(status: EnrichedSurplusListing["effective_status"
   }
 }
 
+function formatTimestamp(iso: string, locale: Locale): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(ms));
+}
+
 export function DonorListingsView() {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DonorFilterTab>("all");
   const [selectedQrListing, setSelectedQrListing] = useState<EnrichedSurplusListing | null>(null);
+  const [selectedDetailListing, setSelectedDetailListing] = useState<EnrichedSurplusListing | null>(
+    null,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
 
   const filterTabs: readonly { id: DonorFilterTab; label: string }[] = [
@@ -226,6 +253,10 @@ export function DonorListingsView() {
                         item.active_claim.status === "en_route");
                     const canCancel =
                       item.effective_status === "available" || item.effective_status === "urgent";
+                    const isClosedOrDelivered =
+                      item.effective_status === "delivered" ||
+                      item.effective_status === "expired" ||
+                      item.effective_status === "cancelled";
                     const categoryLabel =
                       dict.common.foodCategories[item.food_category as FoodCategory] ??
                       item.food_category;
@@ -257,14 +288,18 @@ export function DonorListingsView() {
                           </Badge>
                         </td>
                         <td className="px-4 py-3.5 text-right">
-                          <div className="inline-flex items-center justify-end gap-2">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
                             {hasClaimQr ? (
                               <Button
                                 type="button"
                                 size="sm"
                                 onClick={() => setSelectedQrListing(item)}
                               >
-                                <QrCode className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <QrCode
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
                                 {dict.donor.showQr}
                               </Button>
                             ) : null}
@@ -276,9 +311,40 @@ export function DonorListingsView() {
                                 disabled={cancelListingMutation.isPending}
                                 onClick={() => cancelListingMutation.mutate(item.id)}
                               >
-                                <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <Ban
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
                                 {dict.donor.cancelListing}
                               </Button>
+                            ) : null}
+                            {isClosedOrDelivered ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setSelectedDetailListing(item)}
+                                >
+                                  <Eye
+                                    className="h-3.5 w-3.5"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                  {dict.donor.viewDetail}
+                                </Button>
+                                <Button asChild size="sm">
+                                  <Link href={`/dashboard/listings/new?duplicateFrom=${item.id}`}>
+                                    <Copy
+                                      className="h-3.5 w-3.5"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                    {dict.donor.duplicateRepost}
+                                  </Link>
+                                </Button>
+                              </>
                             ) : null}
                           </div>
                         </td>
@@ -298,6 +364,10 @@ export function DonorListingsView() {
                 (item.active_claim.status === "claimed" || item.active_claim.status === "en_route");
               const canCancel =
                 item.effective_status === "available" || item.effective_status === "urgent";
+              const isClosedOrDelivered =
+                item.effective_status === "delivered" ||
+                item.effective_status === "expired" ||
+                item.effective_status === "cancelled";
 
               return (
                 <Card key={item.id} className="min-w-0">
@@ -308,7 +378,11 @@ export function DonorListingsView() {
                           {item.title}
                         </p>
                         <p className="flex items-center gap-1 text-xs text-ink-secondary">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                          <MapPin
+                            className="h-3.5 w-3.5 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
                           <span className="truncate">{item.pickup_address}</span>
                         </p>
                       </div>
@@ -322,14 +396,18 @@ export function DonorListingsView() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                       <span className="inline-flex items-center gap-1 font-mono text-xs text-ink-primary">
-                        <Package className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.75} />
+                        <Package
+                          className="h-3.5 w-3.5 text-ink-secondary"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
                         {item.quantity_portions} {dict.common.portionsUnit} (
                         {item.weight_kg.toFixed(1)} kg)
                       </span>
                       <LiveCountdownBadge safeUntil={item.safe_until} />
                     </div>
 
-                    {hasClaimQr || canCancel ? (
+                    {hasClaimQr || canCancel || isClosedOrDelivered ? (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {hasClaimQr ? (
                           <Button
@@ -338,7 +416,7 @@ export function DonorListingsView() {
                             className="flex-1"
                             onClick={() => setSelectedQrListing(item)}
                           >
-                            <QrCode className="h-4 w-4" strokeWidth={1.75} />
+                            <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             {dict.donor.showQr}
                           </Button>
                         ) : null}
@@ -351,9 +429,29 @@ export function DonorListingsView() {
                             disabled={cancelListingMutation.isPending}
                             onClick={() => cancelListingMutation.mutate(item.id)}
                           >
-                            <Ban className="h-4 w-4" strokeWidth={1.75} />
+                            <Ban className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             {dict.donor.cancelListing}
                           </Button>
+                        ) : null}
+                        {isClosedOrDelivered ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="flex-1"
+                              onClick={() => setSelectedDetailListing(item)}
+                            >
+                              <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              {dict.donor.viewDetail}
+                            </Button>
+                            <Button asChild size="sm" className="flex-1">
+                              <Link href={`/dashboard/listings/new?duplicateFrom=${item.id}`}>
+                                <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                {dict.donor.duplicateRepost}
+                              </Link>
+                            </Button>
+                          </>
                         ) : null}
                       </div>
                     ) : null}
@@ -384,6 +482,147 @@ export function DonorListingsView() {
                 listingTitle={selectedQrListing.title}
                 portions={selectedQrListing.active_claim.claimed_portions}
               />
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Historical / Closed Listing Detail Modal */}
+      <Dialog
+        open={selectedDetailListing !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDetailListing(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{dict.donor.detailModalTitle}</DialogTitle>
+            <DialogDescription>{dict.donor.detailModalDesc}</DialogDescription>
+          </DialogHeader>
+          {selectedDetailListing ? (
+            <div className="mt-2 space-y-4">
+              {selectedDetailListing.image_url ? (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border border-border bg-subtle">
+                  <Image
+                    src={selectedDetailListing.image_url}
+                    alt={selectedDetailListing.title}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="text-base font-semibold text-ink-primary">
+                  {selectedDetailListing.title}
+                </h3>
+                <Badge
+                  variant={getStatusBadgeVariant(selectedDetailListing.effective_status)}
+                  className="font-mono uppercase"
+                >
+                  {dict.common.listingStatuses[selectedDetailListing.effective_status]}
+                </Badge>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-subtle/50 p-3.5 text-xs">
+                <div>
+                  <dt className="text-ink-secondary">{dict.donor.detailCategory}</dt>
+                  <dd className="mt-0.5 font-medium text-ink-primary">
+                    {dict.common.foodCategories[
+                      selectedDetailListing.food_category as FoodCategory
+                    ] ?? selectedDetailListing.food_category}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-secondary">{dict.donor.detailStorage}</dt>
+                  <dd className="mt-0.5 inline-flex items-center gap-1 font-medium text-ink-primary">
+                    <Thermometer className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} />
+                    {dict.common.storageTypes[selectedDetailListing.storage_type]}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-secondary">{dict.donor.detailQuantity}</dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-ink-primary tabular-nums">
+                    {selectedDetailListing.quantity_portions} {dict.common.portionsUnit} ·{" "}
+                    {selectedDetailListing.weight_kg.toFixed(1)} kg
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-secondary">{dict.donor.detailSafeUntil}</dt>
+                  <dd className="mt-0.5 font-mono text-ink-primary tabular-nums">
+                    {formatTimestamp(selectedDetailListing.safe_until, locale)}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-ink-secondary">{dict.donor.detailAddress}</dt>
+                  <dd className="mt-0.5 text-ink-primary">
+                    {selectedDetailListing.pickup_address}
+                  </dd>
+                </div>
+                {selectedDetailListing.latitude !== null &&
+                selectedDetailListing.longitude !== null ? (
+                  <div>
+                    <dt className="text-ink-secondary">{dict.donor.detailCoords}</dt>
+                    <dd className="mt-0.5 font-mono text-ink-primary tabular-nums">
+                      {selectedDetailListing.latitude.toFixed(5)},{" "}
+                      {selectedDetailListing.longitude.toFixed(5)}
+                    </dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt className="text-ink-secondary">{dict.donor.detailCreatedAt}</dt>
+                  <dd className="mt-0.5 font-mono text-ink-primary tabular-nums">
+                    {formatTimestamp(selectedDetailListing.created_at, locale)}
+                  </dd>
+                </div>
+              </dl>
+
+              {selectedDetailListing.safety_notes ? (
+                <div className="rounded-md border border-border bg-surface p-3 text-xs">
+                  <p className="font-semibold text-ink-primary">{dict.donor.detailNotes}</p>
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
+                    {selectedDetailListing.safety_notes}
+                  </p>
+                </div>
+              ) : null}
+
+              {selectedDetailListing.active_claim ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-brand/25 bg-brand-mint px-3 py-2.5 text-xs">
+                  <div>
+                    <p className="font-semibold text-brand">{dict.donor.detailClaimSummary}</p>
+                    <p className="text-ink-secondary">
+                      {selectedDetailListing.active_claim.claimed_portions}{" "}
+                      {dict.common.portionsUnit} ·{" "}
+                      {dict.common.claimStatuses[selectedDetailListing.active_claim.status]}
+                    </p>
+                  </div>
+                  <div className="text-right font-mono">
+                    <p className="text-[10px] uppercase text-ink-secondary">
+                      {dict.donor.detailHandoverCode}
+                    </p>
+                    <p className="font-bold text-brand">
+                      {selectedDetailListing.active_claim.handover_code}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedDetailListing(null)}
+                >
+                  {dict.common.cancel}
+                </Button>
+                <Button asChild>
+                  <Link href={`/dashboard/listings/new?duplicateFrom=${selectedDetailListing.id}`}>
+                    <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    {dict.donor.duplicateRepost}
+                  </Link>
+                </Button>
+              </DialogFooter>
             </div>
           ) : null}
         </DialogContent>

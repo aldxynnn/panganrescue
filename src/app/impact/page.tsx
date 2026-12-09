@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ImpactDashboard } from "@/components/features/impact/impact-dashboard";
+import { PublicFooter } from "@/components/features/layout/public-footer";
 import { PublicHeader } from "@/components/features/layout/public-header";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -35,14 +36,15 @@ export default async function PublicImpactPage() {
   ]);
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/impact" isAuthenticated={isAuthenticated} />
-      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <ImpactDashboard
           initialSummary={impactResult.summary}
           initialSource={impactResult.source}
         />
       </main>
+      <PublicFooter />
     </div>
   );
 }

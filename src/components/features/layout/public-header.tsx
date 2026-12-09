@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 interface PublicHeaderProps {
-  activePath: "/" | "/rescue" | "/impact";
+  activePath: "/" | "/rescue" | "/impact" | "/privacy";
   isAuthenticated?: boolean;
 }
 
