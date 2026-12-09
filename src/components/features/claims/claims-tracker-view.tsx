@@ -2,17 +2,22 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Ban,
   CheckCircle2,
   ClipboardCheck,
   Loader2,
   MapPin,
+  MessageCircle,
   Package,
   RefreshCw,
+  Route,
   ShieldCheck,
   Truck,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { UrgentSurplusAlertControl } from "@/components/features/alerts/urgent-surplus-alert-control";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import {
   ActionableEmptyState,
@@ -22,11 +27,24 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_SEARCH_COORDINATES, type GeoCoordinate } from "@/lib/domain/matching";
+import { formatPodDistance } from "@/lib/domain/pod-geofence";
+import { buildWhatsAppCoordinationUrl } from "@/lib/domain/whatsapp";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import type { ClaimTransitionInput } from "@/lib/validators/claim";
 import type { EnrichedClaim } from "@/services/claims";
 import type { ClaimStatus } from "@/types/database";
+
+const CourierRoutePanel = dynamic(
+  () =>
+    import("@/components/features/map/courier-route-panel").then((mod) => mod.CourierRoutePanel),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[220px] w-full rounded-lg" />,
+  },
+);
 
 const PROGRESS_STATUSES = ["claimed", "en_route", "picked_up", "delivered"] as const;
 
@@ -50,13 +68,58 @@ function getClaimBadgeVariant(status: ClaimStatus) {
   }
 }
 
-export function ClaimsTrackerView() {
-  const { dict } = useI18n();
+function resolveClaimRouteEndpoints(claim: EnrichedClaim): {
+  origin: GeoCoordinate;
+  destination: GeoCoordinate;
+} | null {
+  if (!claim.listing || claim.listing.latitude === null || claim.listing.longitude === null) {
+    return null;
+  }
+
+  const origin: GeoCoordinate = {
+    latitude: claim.listing.latitude,
+    longitude: claim.listing.longitude,
+  };
+
+  if (
+    typeof claim.recipient?.latitude === "number" &&
+    typeof claim.recipient?.longitude === "number"
+  ) {
+    return {
+      origin,
+      destination: {
+        latitude: claim.recipient.latitude,
+        longitude: claim.recipient.longitude,
+      },
+    };
+  }
+
+  return {
+    origin,
+    destination: {
+      latitude: DEFAULT_SEARCH_COORDINATES.latitude,
+      longitude: DEFAULT_SEARCH_COORDINATES.longitude,
+    },
+  };
+}
+
+export interface ClaimsTrackerViewProps {
+  initialDemoClaims?: EnrichedClaim[];
+  demoMode?: boolean;
+}
+
+export function ClaimsTrackerView({
+  initialDemoClaims,
+  demoMode = false,
+}: ClaimsTrackerViewProps = {}) {
+  const { locale, dict } = useI18n();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [expandedRoutes, setExpandedRoutes] = useState<Record<string, boolean>>({});
 
   const claimsQuery = useQuery({
-    queryKey: ["claims", "mine"],
+    queryKey: ["claims", "mine", demoMode ? "demo" : "live"],
+    enabled: !demoMode,
     queryFn: async () => {
       const response = await fetch("/api/claims?scope=mine");
       const json = (await response.json()) as {
@@ -68,7 +131,8 @@ export function ClaimsTrackerView() {
       }
       return json.claims;
     },
-    refetchInterval: 20_000,
+    ...(initialDemoClaims ? { initialData: initialDemoClaims } : {}),
+    refetchInterval: demoMode ? false : 20_000,
   });
 
   const transitionMutation = useMutation({
@@ -102,6 +166,8 @@ export function ClaimsTrackerView() {
     },
   });
 
+  const claims = demoMode ? (initialDemoClaims ?? []) : (claimsQuery.data ?? []);
+
   return (
     <div className="w-full min-w-0 max-w-full space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -114,21 +180,26 @@ export function ClaimsTrackerView() {
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">{dict.claims.subtitle}</p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void claimsQuery.refetch()}
-          disabled={claimsQuery.isFetching}
-        >
-          <RefreshCw
-            className={cn("h-3.5 w-3.5", claimsQuery.isFetching && "animate-spin")}
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          {dict.common.refresh}
-        </Button>
+        {!demoMode ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void claimsQuery.refetch()}
+            disabled={claimsQuery.isFetching}
+          >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", claimsQuery.isFetching && "animate-spin")}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            {dict.common.refresh}
+          </Button>
+        ) : null}
       </div>
+
+      {/* Realtime Urgent Surplus Opt-In Alert Toggle */}
+      <UrgentSurplusAlertControl rescueHref="/dashboard/rescue" />
 
       {actionError ? (
         <OperationalErrorState
@@ -138,9 +209,9 @@ export function ClaimsTrackerView() {
         />
       ) : null}
 
-      {claimsQuery.isLoading ? (
+      {!demoMode && claimsQuery.isLoading ? (
         <RescueFeedSkeleton rows={3} />
-      ) : claimsQuery.isError ? (
+      ) : !demoMode && claimsQuery.isError ? (
         <OperationalErrorState
           message={
             claimsQuery.error instanceof Error
@@ -149,7 +220,7 @@ export function ClaimsTrackerView() {
           }
           onRetry={() => void claimsQuery.refetch()}
         />
-      ) : (claimsQuery.data ?? []).length === 0 ? (
+      ) : claims.length === 0 ? (
         <ActionableEmptyState
           title={dict.claims.emptyTitle}
           description={dict.claims.emptyDesc}
@@ -158,10 +229,45 @@ export function ClaimsTrackerView() {
         />
       ) : (
         <div className="space-y-4">
-          {(claimsQuery.data ?? []).map((claim) => {
+          {claims.map((claim) => {
             const activeStepIndex = getStepIndex(claim.status);
+            const isActiveClaim =
+              claim.status === "claimed" ||
+              claim.status === "en_route" ||
+              claim.status === "picked_up";
             const canConfirmDelivery = claim.status === "picked_up";
             const canCancel = claim.status === "claimed" || claim.status === "en_route";
+
+            const contactPhone = claim.courier?.phone ?? claim.donor?.phone ?? null;
+            const contactName =
+              claim.courier?.full_name ??
+              claim.donor?.organization_name ??
+              claim.donor?.full_name ??
+              null;
+
+            const whatsappUrl =
+              isActiveClaim && claim.listing
+                ? buildWhatsAppCoordinationUrl({
+                    phone: contactPhone,
+                    allowPhoneFallback: true,
+                    handoverCode: claim.handover_code,
+                    foodTitle: claim.listing.title,
+                    pickupAddress: claim.listing.pickup_address,
+                    safeUntil: claim.listing.safe_until,
+                    latitude: claim.listing.latitude,
+                    longitude: claim.listing.longitude,
+                    portions: claim.claimed_portions,
+                    counterpartyName: contactName,
+                    locale,
+                  })
+                : null;
+
+            const routeEndpoints = isActiveClaim ? resolveClaimRouteEndpoints(claim) : null;
+            const isRouteOpen =
+              expandedRoutes[claim.id] ??
+              (claim.status === "en_route" || claim.status === "picked_up");
+            const hasPodDistance =
+              typeof claim.pod_distance_m === "number" && Number.isFinite(claim.pod_distance_m);
 
             return (
               <Card key={claim.id} className="min-w-0">
@@ -192,9 +298,11 @@ export function ClaimsTrackerView() {
                       (claim.status === "claimed" || claim.status === "en_route") ? (
                         <LiveCountdownBadge safeUntil={claim.listing.safe_until} />
                       ) : null}
-                      <span className="rounded-md border border-border bg-subtle px-2.5 py-1 font-mono text-xs font-bold text-ink-primary tabular-nums">
-                        {claim.handover_code}
-                      </span>
+                      {claim.handover_code ? (
+                        <span className="rounded-md border border-border bg-subtle px-2.5 py-1 font-mono text-xs font-bold text-ink-primary tabular-nums">
+                          {claim.handover_code}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -225,6 +333,46 @@ export function ClaimsTrackerView() {
                           </div>
                         );
                       })}
+                    </div>
+                  ) : null}
+
+                  {/* Route Polyline & ETA Panel for Active Claims */}
+                  {routeEndpoints && isRouteOpen ? (
+                    <CourierRoutePanel
+                      origin={routeEndpoints.origin}
+                      destination={routeEndpoints.destination}
+                      originLabel={claim.donor?.organization_name ?? dict.routing.originPinLabel}
+                      destinationLabel={
+                        claim.recipient?.organization_name ?? dict.routing.destPinLabel
+                      }
+                    />
+                  ) : null}
+
+                  {/* Delivered POD Geofence Verification Badge */}
+                  {claim.status === "delivered" && hasPodDistance ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={claim.pod_geofence_verified ? "ok" : "urgent"}
+                        className="font-mono text-[11px]"
+                      >
+                        {claim.pod_geofence_verified ? (
+                          <ShieldCheck
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <AlertTriangle
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {claim.pod_geofence_verified
+                          ? dict.pod.badgeVerified
+                          : dict.pod.badgeOutsideRadius}{" "}
+                        ({formatPodDistance(claim.pod_distance_m)})
+                      </Badge>
                     </div>
                   ) : null}
 
@@ -259,7 +407,42 @@ export function ClaimsTrackerView() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {canConfirmDelivery ? (
+                      {routeEndpoints ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setExpandedRoutes((prev) => ({
+                              ...prev,
+                              [claim.id]: !isRouteOpen,
+                            }))
+                          }
+                        >
+                          <Route className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          {isRouteOpen ? dict.routing.hideRouteBtn : dict.routing.showRouteBtn}
+                        </Button>
+                      ) : null}
+
+                      {whatsappUrl ? (
+                        <Button asChild variant="outline" size="sm">
+                          <a
+                            href={whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid={`whatsapp-coordinate-claim-${claim.id}`}
+                          >
+                            <MessageCircle
+                              className="h-3.5 w-3.5 text-brand"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            {dict.whatsapp.coordinateBtn}
+                          </a>
+                        </Button>
+                      ) : null}
+
+                      {canConfirmDelivery && !demoMode ? (
                         <Button
                           type="button"
                           size="sm"
@@ -280,7 +463,7 @@ export function ClaimsTrackerView() {
                         </Button>
                       ) : null}
 
-                      {canCancel ? (
+                      {canCancel && !demoMode ? (
                         <Button
                           type="button"
                           variant="outline"

@@ -281,9 +281,14 @@ export async function transitionClaim(
     case "deliver": {
       const normalizedPhoto =
         input.photoUrl && input.photoUrl.trim().length > 0 ? input.photoUrl.trim() : null;
+      const podLat =
+        typeof input.podLat === "number" && Number.isFinite(input.podLat) ? input.podLat : null;
+      const podLng =
+        typeof input.podLng === "number" && Number.isFinite(input.podLng) ? input.podLng : null;
       result = await supabase.rpc("confirm_claim_delivery", {
         p_claim_id: claimId,
         p_photo_url: normalizedPhoto,
+        ...(podLat !== null && podLng !== null ? { p_pod_lat: podLat, p_pod_lng: podLng } : {}),
       });
       break;
     }

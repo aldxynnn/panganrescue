@@ -25,6 +25,8 @@ export interface ProfileSummary {
   verified: boolean;
   phone: string | null;
   address: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ActiveClaimSummary {
@@ -34,6 +36,7 @@ export interface ActiveClaimSummary {
   claimed_portions: number;
   recipient_id: string;
   courier_id: string | null;
+  delivered_at?: string | null;
 }
 
 export interface EnrichedSurplusListing extends SurplusListingRow {
@@ -161,7 +164,9 @@ export async function fetchProfileSummaries(
     supabase.rpc("get_profile_directory", { p_ids: uniqueIds }),
     supabase
       .from("profiles")
-      .select("id, full_name, organization_name, organization_type, verified, phone, address")
+      .select(
+        "id, full_name, organization_name, organization_type, verified, phone, address, location",
+      )
       .in("id", uniqueIds),
   ]);
 
@@ -176,12 +181,15 @@ export async function fetchProfileSummaries(
         verified: row.verified,
         phone: null,
         address: null,
+        latitude: null,
+        longitude: null,
       });
     }
   }
 
   if (!scopedResult.error && scopedResult.data) {
     for (const row of scopedResult.data) {
+      const coords = parseGeographyPoint(row.location);
       map.set(row.id, {
         id: row.id,
         full_name: row.full_name,
@@ -190,6 +198,8 @@ export async function fetchProfileSummaries(
         verified: row.verified,
         phone: row.phone,
         address: row.address,
+        latitude: coords?.latitude ?? null,
+        longitude: coords?.longitude ?? null,
       });
     }
   }
@@ -209,7 +219,9 @@ async function fetchActiveClaimsByListing(
 
   const { data, error } = await supabase
     .from("claims")
-    .select("id, listing_id, handover_code, status, claimed_portions, recipient_id, courier_id")
+    .select(
+      "id, listing_id, handover_code, status, claimed_portions, recipient_id, courier_id, delivered_at",
+    )
     .in("listing_id", uniqueIds)
     .neq("status", "cancelled");
 
@@ -225,6 +237,7 @@ async function fetchActiveClaimsByListing(
       claimed_portions: row.claimed_portions,
       recipient_id: row.recipient_id,
       courier_id: row.courier_id,
+      delivered_at: row.delivered_at,
     });
   }
 

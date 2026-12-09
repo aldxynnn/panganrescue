@@ -129,6 +129,10 @@ export type ClaimRow = {
   safety_checklist: SafetyChecklist;
   pickup_photo_url: string | null;
   delivery_photo_url: string | null;
+  pod_lat?: number | null;
+  pod_lng?: number | null;
+  pod_distance_m?: number | null;
+  pod_geofence_verified?: boolean;
   claimed_at: string;
   delivered_at: string | null;
 };
@@ -144,6 +148,10 @@ export type ClaimInsert = {
   safety_checklist?: SafetyChecklist;
   pickup_photo_url?: string | null;
   delivery_photo_url?: string | null;
+  pod_lat?: number | null;
+  pod_lng?: number | null;
+  pod_distance_m?: number | null;
+  pod_geofence_verified?: boolean;
   claimed_at?: string;
   delivered_at?: string | null;
 };
@@ -155,6 +163,10 @@ export type ClaimUpdate = {
   safety_checklist?: SafetyChecklist;
   pickup_photo_url?: string | null;
   delivery_photo_url?: string | null;
+  pod_lat?: number | null;
+  pod_lng?: number | null;
+  pod_distance_m?: number | null;
+  pod_geofence_verified?: boolean;
   delivered_at?: string | null;
 };
 
@@ -364,6 +376,8 @@ export type Database = {
         Args: {
           p_claim_id: string;
           p_photo_url?: string | null;
+          p_pod_lat?: number | null;
+          p_pod_lng?: number | null;
         };
         Returns: ClaimRow;
       };
