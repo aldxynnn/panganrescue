@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 const OFFLINE_MAPLIBRE_STYLE = JSON.stringify({
@@ -105,6 +106,32 @@ async function setupDeterministicPage(page: Page): Promise<string[]> {
           },
         ],
         source: "photon",
+      }),
+    });
+  });
+
+  await page.route("**/api/route-eta**", async (route) => {
+    const url = new URL(route.request().url());
+    const originLat = Number(url.searchParams.get("originLat") ?? -6.1823);
+    const originLng = Number(url.searchParams.get("originLng") ?? 106.8342);
+    const destLat = Number(url.searchParams.get("destLat") ?? -6.2022);
+    const destLng = Number(url.searchParams.get("destLng") ?? 106.8229);
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        route: {
+          distanceKm: 2.8,
+          durationMinutes: 8,
+          coordinates: [
+            [originLng, originLat],
+            [(originLng + destLng) / 2, (originLat + destLat) / 2],
+            [destLng, destLat],
+          ],
+          source: "haversine_fallback",
+        },
+        cached: false,
       }),
     });
   });
@@ -538,6 +565,196 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       expect(response.headers()["content-type"]).toContain("application/json");
       const body = (await response.json()) as { error?: { code?: string } };
       expect(body.error?.code).toBe("UNAUTHORIZED");
+    }
+
+    for (const endpoint of ["/api/ai/analyze-food", "/api/uploads/pod-photo"]) {
+      const response = await request.post(endpoint, { maxRedirects: 0 });
+      expect(response.status()).toBe(401);
+      expect(response.headers()["content-type"]).toContain("application/json");
+      const body = (await response.json()) as { error?: { code?: string } };
+      expect(body.error?.code).toBe("UNAUTHORIZED");
+    }
+
+    const etaResponse = await request.get(
+      "/api/route-eta?originLat=-6.1823&originLng=106.8342&destLat=-6.2022&destLng=106.8229",
+    );
+    expect(etaResponse.status()).toBe(200);
+    const etaJson = (await etaResponse.json()) as {
+      route?: { distanceKm?: number; durationMinutes?: number; coordinates?: unknown[] };
+    };
+    expect(etaJson.route?.distanceKm).toBeGreaterThan(0);
+    expect(etaJson.route?.durationMinutes).toBeGreaterThan(0);
+    expect(Array.isArray(etaJson.route?.coordinates)).toBe(true);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Phase 2 /rescue supports opt-in Urgent Surplus Alerts toast fallback and route ETA pill", async ({
+    page,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/rescue", { waitUntil: "domcontentloaded" });
+
+    await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const alertToggle = page.getByTestId("urgent-alerts-toggle");
+    await expect(alertToggle).toHaveAttribute("aria-checked", "false");
+    await alertToggle.click();
+    await expect(alertToggle).toHaveAttribute("aria-checked", "true");
+
+    // Simulate incoming urgent surplus listing (<2h within 10km) and verify in-app toast fallback
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent("panganrescue:urgent-listing-insert", {
+          detail: {
+            id: "urgent-live-test-1",
+            title: "Nasi Padang Hangat Menteng Mendesak",
+            status: "urgent",
+            safe_until: new Date(Date.now() + 55 * 60_000).toISOString(),
+            quantity_portions: 35,
+            weight_kg: 14,
+            pickup_address: "Jl. Menteng Raya No. 10, Jakarta Pusat",
+            latitude: -6.1823,
+            longitude: 106.8342,
+          },
+        }),
+      );
+    });
+
+    await expect(page.getByTestId("urgent-alert-toast")).toBeVisible();
+    await expect(page.getByTestId("urgent-alert-toast")).toContainText(
+      "Nasi Padang Hangat Menteng Mendesak",
+    );
+
+    // Route ETA indicator badge visible on map for selected listing
+    await expect(page.getByTestId("rescue-map-eta-pill")).toBeVisible();
+    await expect(page.getByTestId("rescue-map-eta-pill")).toContainText("2.8 km");
+    await expect(page.getByTestId("rescue-map-eta-pill")).toContainText("8 menit");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Phase 2 AI Photo-to-Listing (heuristic fallback), WhatsApp link, QR Scanner manual modal, POD geofence, and ESG PDF downloads", async ({
+    page,
+    context,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: -6.2022, longitude: 106.8229 });
+
+    await page.route("**/api/ai/analyze-food", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          analysis: {
+            title: "Paket Roti & Pastry Surplus Layak Konsumsi",
+            category: "bakery",
+            estimatedPortions: 35,
+            estimatedWeightKg: 10.5,
+            storageTier: "ambient",
+            recommendedSafeWindowHours: 6,
+            allergenTags: ["gluten", "susu"],
+            confidence: "medium",
+          },
+          mode: "heuristic_fallback",
+          model: "heuristic-v1",
+          fallbackReason: "missing_api_key",
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/demo", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("demo-tab-ai")).toHaveAttribute("aria-selected", "true");
+
+    // 1) AI Photo-to-Listing with honest heuristic fallback & Apply to Form
+    await page.getByTestId("listing-photo-input").setInputFiles({
+      name: "croissant-braga.png",
+      mimeType: "image/png",
+      buffer: TRANSPARENT_PNG_1X1,
+    });
+
+    const analyzeBtn = page.getByTestId("ai-analyze-photo-btn");
+    await expect(analyzeBtn).toBeVisible();
+    await analyzeBtn.click();
+
+    await expect(page.getByTestId("ai-analysis-result")).toBeVisible();
+    await expect(page.getByTestId("ai-analysis-mode-badge")).toContainText(/Heuristik/i);
+
+    await page.getByTestId("ai-apply-result-btn").click();
+    await expect(page.locator("#title")).toHaveValue("Paket Roti & Pastry Surplus Layak Konsumsi");
+    await expect(page.locator("#quantityPortions")).toHaveValue("35");
+    await expect(page.locator("#weightKg")).toHaveValue("10.5");
+    await expect(page.locator("#safetyNotes")).toHaveValue(/gluten, susu/i);
+
+    // 2) Switch to Courier & Claims tab: WhatsApp URL, QR Scanner Modal (manual fallback), POD Geofence & ETA
+    await page.getByTestId("demo-tab-courier").click();
+
+    const waClaimLink = page.getByTestId(
+      "whatsapp-coordinate-claim-cccc1111-1111-4111-8111-111111111101",
+    );
+    await expect(waClaimLink).toBeVisible();
+    const waHref = await waClaimLink.getAttribute("href");
+    expect(waHref).toMatch(/^https:\/\/wa\.me\/6281511223344\?text=/);
+    const decodedWaText = decodeURIComponent((waHref ?? "").split("?text=")[1] ?? "");
+    expect(decodedWaText).toContain("PR-A1B2C3");
+    expect(decodedWaText).toContain("Nasi Box Banquet & Ayam Panggang Menteng");
+    expect(decodedWaText).toContain("https://www.google.com/maps/dir/?api=1&destination=");
+
+    // Open QR Scanner modal and apply manual fallback code PR-X9Y8Z7
+    await page.getByTestId("open-qr-scanner-code-cccc1111-1111-4111-8111-111111111102").click();
+    const qrModal = page.getByTestId("qr-scanner-modal");
+    await expect(qrModal).toBeVisible();
+    await page.getByTestId("qr-modal-manual-input").fill("x9y8z7");
+    await page.getByTestId("qr-modal-apply-btn").click();
+    await expect(qrModal).not.toBeVisible();
+    await expect(
+      page.getByTestId("handover-code-input-code-cccc1111-1111-4111-8111-111111111102"),
+    ).toHaveValue("PR-X9Y8Z7");
+
+    // Geofenced POD verification (mocked geolocation matches target -6.2022, 106.8229 -> <= 250 m)
+    await page.getByTestId("pod-photo-input-cccc1111-1111-4111-8111-111111111103").setInputFiles({
+      name: "pod-handover.png",
+      mimeType: "image/png",
+      buffer: TRANSPARENT_PNG_1X1,
+    });
+    await expect(
+      page.getByTestId("pod-geofence-badge-cccc1111-1111-4111-8111-111111111103"),
+    ).toContainText(/Lokasi Terverifikasi/i);
+
+    // Courier Route & ETA telemetry visible
+    await expect(page.getByTestId("route-eta-distance").first()).toContainText("2.8 km");
+    await expect(page.getByTestId("route-eta-duration").first()).toContainText("8 menit");
+
+    // 3) Switch to ESG PDF tab and verify both single & summary PDF downloads
+    await page.getByTestId("demo-tab-esg").click();
+
+    const singleDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("download-esg-cert-dddd1111-1111-4111-8111-111111111101").click();
+    const singleDownload = await singleDownloadPromise;
+    expect(singleDownload.suggestedFilename()).toBe("PanganRescue-ESG-PR-ESG101.pdf");
+    const singlePath = await singleDownload.path();
+    expect(singlePath).not.toBeNull();
+    if (singlePath) {
+      const pdfBytes = await fs.readFile(singlePath);
+      expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    }
+
+    const summaryDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("download-esg-summary-btn").click();
+    const summaryDownload = await summaryDownloadPromise;
+    expect(summaryDownload.suggestedFilename()).toMatch(
+      /^PanganRescue-ESG-Summary-\d{4}-\d{2}-\d{2}\.pdf$/,
+    );
+    const summaryPath = await summaryDownload.path();
+    expect(summaryPath).not.toBeNull();
+    if (summaryPath) {
+      const pdfBytes = await fs.readFile(summaryPath);
+      expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
     }
 
     expect(errors).toEqual([]);

@@ -46,6 +46,25 @@ async function stubMapTiles(page: Page) {
       body: TRANSPARENT_PNG_1X1,
     });
   });
+
+  await page.route("**/api/route-eta**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        route: {
+          distanceKm: 2.8,
+          durationMinutes: 8,
+          coordinates: [
+            [106.8342, -6.1823],
+            [106.8229, -6.2022],
+          ],
+          source: "haversine_fallback",
+        },
+        cached: false,
+      }),
+    });
+  });
 }
 
 test.describe("WCAG 2.1 AA Accessibility Audit", () => {
@@ -58,6 +77,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     "/register",
     "/forgot-password",
     "/reset-password",
+    "/demo",
   ] as const) {
     test(`Page ${route} has zero critical or serious axe-core violations`, async ({ page }) => {
       await stubMapTiles(page);
@@ -83,7 +103,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
       }
 
       const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]);
-      if (route === "/" || route === "/rescue" || route === "/register") {
+      if (route === "/" || route === "/rescue" || route === "/register" || route === "/demo") {
         builder.exclude(".maplibregl-map");
       }
 
@@ -98,4 +118,43 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
       ).toEqual([]);
     });
   }
+
+  test("Phase 2 /demo Courier/QR modal and ESG tabs pass WCAG 2.1 AA with zero critical/serious violations", async ({
+    page,
+  }) => {
+    await stubMapTiles(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/demo", { waitUntil: "domcontentloaded" });
+
+    for (const tab of ["courier", "esg"] as const) {
+      await page.getByTestId(`demo-tab-${tab}`).click();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .exclude(".maplibregl-map")
+        .analyze();
+      const blocking = results.violations.filter(
+        (v) => v.impact === "critical" || v.impact === "serious",
+      );
+      expect(
+        blocking,
+        `Accessibility violations on /demo (${tab}): ${JSON.stringify(blocking, null, 2)}`,
+      ).toEqual([]);
+    }
+
+    // Also audit the QR Scanner Modal while open
+    await page.getByTestId("demo-tab-courier").click();
+    await page.getByTestId("open-qr-scanner-code-cccc1111-1111-4111-8111-111111111102").click();
+    await expect(page.getByTestId("qr-scanner-modal")).toBeVisible();
+    const modalResults = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa"])
+      .exclude(".maplibregl-map")
+      .analyze();
+    const modalBlocking = modalResults.violations.filter(
+      (v) => v.impact === "critical" || v.impact === "serious",
+    );
+    expect(
+      modalBlocking,
+      `Accessibility violations on QR Scanner Modal: ${JSON.stringify(modalBlocking, null, 2)}`,
+    ).toEqual([]);
+  });
 });
