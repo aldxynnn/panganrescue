@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { verifyCronAuthorization } from "@/lib/auth/cron-guard";
 import { isSupabaseConfigured } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
 import { createAdminSupabaseClient, isSupabaseServiceRoleConfigured } from "@/lib/supabase/admin";
 import type { ReseedDemoSummary } from "@/types/database";
 
@@ -36,6 +37,10 @@ export async function handleReseedDemoCron(
   const secret = "cronSecret" in deps ? deps.cronSecret : process.env.CRON_SECRET;
 
   if (!verifyCronAuthorization(authHeader, secret)) {
+    logger.warn({
+      route: "/api/cron/reseed-demo",
+      event: "cron_auth_rejected",
+    });
     return NextResponse.json(
       {
         error: {
@@ -78,11 +83,16 @@ export async function handleReseedDemoCron(
     const { data, error } = await runRpc();
 
     if (error || !data) {
+      logger.error({
+        route: "/api/cron/reseed-demo",
+        event: "reseed_rpc_failed",
+        error: error?.message ?? "Empty response",
+      });
       return NextResponse.json(
         {
           error: {
             code: "RESEED_RPC_FAILED",
-            message: error?.message ?? "Demo corridor reseed RPC returned an empty response.",
+            message: "Demo corridor reseed RPC failed to execute cleanly.",
           },
         },
         { status: 500 },
@@ -91,6 +101,10 @@ export async function handleReseedDemoCron(
 
     const parsed = reseedSummarySchema.safeParse(data);
     if (!parsed.success) {
+      logger.error({
+        route: "/api/cron/reseed-demo",
+        event: "reseed_invalid_payload",
+      });
       return NextResponse.json(
         {
           error: {
@@ -102,6 +116,16 @@ export async function handleReseedDemoCron(
       );
     }
 
+    logger.info({
+      route: "/api/cron/reseed-demo",
+      event: "reseed_completed",
+      metadata: {
+        reseededListings: parsed.data.reseeded_listings,
+        activeListings: parsed.data.active_listings_count,
+        activeUrgent: parsed.data.active_urgent_count,
+      },
+    });
+
     return NextResponse.json(
       {
         status: "ok",
@@ -110,11 +134,16 @@ export async function handleReseedDemoCron(
       { status: 200 },
     );
   } catch (err) {
+    logger.error({
+      route: "/api/cron/reseed-demo",
+      event: "reseed_unhandled_error",
+      error: err,
+    });
     return NextResponse.json(
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: err instanceof Error ? err.message : "Failed to execute demo reseed cron.",
+          message: "Failed to execute demo reseed cron.",
         },
       },
       { status: 500 },

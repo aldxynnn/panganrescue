@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { nearbyListingsQuerySchema } from "@/lib/validators/matching";
 import { ServiceError } from "@/services/listings";
@@ -82,6 +83,11 @@ export async function GET(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/listings/nearby",
+      event: "nearby_search_error",
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to execute geospatial rescue search.");
   }
 }

@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/api-guard";
+import { logger } from "@/lib/observability/logger";
+import { checkCompositeRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { ServiceError } from "@/services/listings";
 import { uploadListingImage } from "@/services/storage";
 
-function apiError(status: number, code: string, message: string) {
+const LISTING_UPLOAD_RATE_LIMIT = {
+  limit: 20,
+  windowMs: 60_000,
+} as const;
+
+function apiError(
+  status: number,
+  code: string,
+  message: string,
+  extraHeaders?: Record<string, string>,
+) {
   return NextResponse.json(
     {
       error: {
@@ -11,7 +23,7 @@ function apiError(status: number, code: string, message: string) {
         message,
       },
     },
-    { status },
+    { status, ...(extraHeaders ? { headers: extraHeaders } : {}) },
   );
 }
 
@@ -19,6 +31,23 @@ export async function POST(request: Request) {
   const auth = await requireApiRole(["donor", "admin"]);
   if (!auth.ok) {
     return auth.response;
+  }
+
+  const clientIp = extractClientIp(request);
+  const rateLimit = checkCompositeRateLimit(
+    [`listing-upload:user:${auth.user.id}`, `listing-upload:ip:${clientIp}`],
+    LISTING_UPLOAD_RATE_LIMIT,
+  );
+
+  if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/uploads/listing-image",
+      event: "rate_limit_exceeded",
+      metadata: { actorId: auth.user.id, retryAfterSec: rateLimit.retryAfterSec },
+    });
+    return apiError(429, "RATE_LIMITED", "Too many image uploads. Please wait before retrying.", {
+      "Retry-After": String(rateLimit.retryAfterSec),
+    });
   }
 
   let formData: FormData;
@@ -40,6 +69,12 @@ export async function POST(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/uploads/listing-image",
+      event: "listing_upload_error",
+      metadata: { actorId: auth.user.id },
+      error,
+    });
     return apiError(500, "UPLOAD_FAILED", "Unable to upload listing photo.");
   }
 }

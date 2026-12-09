@@ -1,26 +1,26 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { haversineDistanceKm, type GeoCoordinate } from "@/lib/domain/matching";
 
 export const CITY_AVERAGE_SPEED_KMH = 24;
 
 export const routeEtaQuerySchema = z.object({
   originLat: z.coerce
-    .number({ invalid_type_error: "Origin latitude must be a finite number." })
+    .number({ error: "Origin latitude must be a finite number." })
     .finite()
     .min(-90, "Origin latitude must be between -90 and 90.")
     .max(90, "Origin latitude must be between -90 and 90."),
   originLng: z.coerce
-    .number({ invalid_type_error: "Origin longitude must be a finite number." })
+    .number({ error: "Origin longitude must be a finite number." })
     .finite()
     .min(-180, "Origin longitude must be between -180 and 180.")
     .max(180, "Origin longitude must be between -180 and 180."),
   destLat: z.coerce
-    .number({ invalid_type_error: "Destination latitude must be a finite number." })
+    .number({ error: "Destination latitude must be a finite number." })
     .finite()
     .min(-90, "Destination latitude must be between -90 and 90.")
     .max(90, "Destination latitude must be between -90 and 90."),
   destLng: z.coerce
-    .number({ invalid_type_error: "Destination longitude must be a finite number." })
+    .number({ error: "Destination longitude must be a finite number." })
     .finite()
     .min(-180, "Destination longitude must be between -180 and 180.")
     .max(180, "Destination longitude must be between -180 and 180."),

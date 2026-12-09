@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/api-guard";
 import { isSupabaseConfigured } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createListingSchema, listingsQuerySchema } from "@/lib/validators/listing";
 import { createSurplusListing, listSurplusListings, ServiceError } from "@/services/listings";
@@ -68,6 +69,11 @@ export async function GET(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/listings",
+      event: "listings_fetch_error",
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to fetch surplus listings.");
   }
 }
@@ -102,6 +108,12 @@ export async function POST(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/listings",
+      event: "listing_create_error",
+      metadata: { actorId: auth.user.id },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to create surplus listing.");
   }
 }

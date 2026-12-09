@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const ORGANIZATION_TYPES = [
   "hotel",
@@ -49,10 +49,10 @@ export const registerSchema = z
       .max(72, "Password must be 72 characters or fewer."),
     confirmPassword: z.string().min(1, "Please confirm your password."),
     role: z.enum(PUBLIC_SIGNUP_ROLES, {
-      errorMap: () => ({ message: "Select a valid operational role." }),
+      error: "Select a valid operational role.",
     }),
     organizationType: z.enum(ORGANIZATION_TYPES, {
-      errorMap: () => ({ message: "Select a valid organization type." }),
+      error: "Select a valid organization type.",
     }),
     organizationName: z
       .string()
@@ -75,12 +75,12 @@ export const registerSchema = z
       .min(5, "Operational address must be at least 5 characters.")
       .max(240, "Address must be 240 characters or fewer."),
     latitude: z
-      .number({ invalid_type_error: "Select a valid latitude on the map." })
+      .number({ error: "Select a valid latitude on the map." })
       .finite("Latitude must be finite.")
       .min(-90, "Latitude must be between -90 and 90.")
       .max(90, "Latitude must be between -90 and 90."),
     longitude: z
-      .number({ invalid_type_error: "Select a valid longitude on the map." })
+      .number({ error: "Select a valid longitude on the map." })
       .finite("Longitude must be finite.")
       .min(-180, "Longitude must be between -180 and 180.")
       .max(180, "Longitude must be between -180 and 180."),
@@ -91,7 +91,7 @@ export const registerSchema = z
   .superRefine((data, ctx) => {
     if (data.password !== data.confirmPassword) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["confirmPassword"],
         message: "Passwords do not match.",
       });
@@ -102,7 +102,7 @@ export const registerSchema = z
       (!data.organizationName || data.organizationName.trim().length < 2)
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["organizationName"],
         message: "Organization name is required for non-individual accounts.",
       });

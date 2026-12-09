@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/api-guard";
+import { logger } from "@/lib/observability/logger";
 import { checkCompositeRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { ServiceError } from "@/services/listings";
 import { uploadListingImage } from "@/services/storage";
@@ -45,6 +46,11 @@ export async function POST(request: Request) {
   );
 
   if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/uploads/pod-photo",
+      event: "rate_limit_exceeded",
+      metadata: { actorId: auth.user.id, retryAfterSec: rateLimit.retryAfterSec },
+    });
     return apiError(
       429,
       "RATE_LIMITED",
@@ -72,6 +78,12 @@ export async function POST(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/uploads/pod-photo",
+      event: "pod_upload_error",
+      metadata: { actorId: auth.user.id },
+      error,
+    });
     return apiError(500, "UPLOAD_FAILED", "Unable to upload proof-of-delivery photo.");
   }
 }

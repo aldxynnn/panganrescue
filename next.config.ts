@@ -1,7 +1,53 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const isDevelopment = process.env.NODE_ENV === "development";
+
+function buildContentSecurityPolicy(): string {
+  const scriptSrc = ["'self'", "'unsafe-inline'", ...(isDevelopment ? ["'unsafe-eval'"] : [])].join(
+    " ",
+  );
+
+  const connectSrc = [
+    "'self'",
+    "https://*.supabase.co",
+    "wss://*.supabase.co",
+    "https://tiles.openfreemap.org",
+    "https://basemaps.cartocdn.com",
+    "https://*.basemaps.cartocdn.com",
+    "https://router.project-osrm.org",
+    "https://photon.komoot.io",
+    "https://nominatim.openstreetmap.org",
+    ...(isDevelopment
+      ? ["http://127.0.0.1:*", "ws://127.0.0.1:*", "http://localhost:*", "ws://localhost:*"]
+      : []),
+  ].join(" ");
+
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSrc}`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "img-src 'self' data: blob: https://*.supabase.co https://tiles.openfreemap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com",
+    `connect-src ${connectSrc}`,
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
+    "media-src 'self' blob:",
+    "frame-src 'none'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ];
+
+  return directives.join("; ");
+}
+
 const securityHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: buildContentSecurityPolicy(),
+  },
   {
     key: "X-Frame-Options",
     value: "DENY",

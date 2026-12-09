@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { AllowedImageMimeType } from "@/lib/domain/upload";
 import type { Locale } from "@/lib/i18n/types";
 import { FOOD_CATEGORIES, STORAGE_TYPES, type FoodCategory } from "@/lib/validators/listing";

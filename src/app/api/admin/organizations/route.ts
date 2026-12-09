@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/api-guard";
+import { logger } from "@/lib/observability/logger";
 import {
   adminOrganizationsQuerySchema,
   toggleOrganizationVerificationSchema,
@@ -54,6 +55,12 @@ export async function GET(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/admin/organizations",
+      event: "admin_orgs_list_error",
+      metadata: { actorId: auth.user.id },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to load organization verification list.");
   }
 }
@@ -92,6 +99,12 @@ export async function PATCH(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/admin/organizations",
+      event: "admin_orgs_verify_error",
+      metadata: { actorId: auth.user.id, targetProfileId: parsed.data.profileId },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to update organization verification status.");
   }
 }

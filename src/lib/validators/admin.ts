@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const ADMIN_FILTERABLE_ROLES = ["donor", "recipient", "courier", "admin"] as const;
 
@@ -12,7 +12,7 @@ export type AdminOrganizationsQueryInput = z.infer<typeof adminOrganizationsQuer
 
 export const toggleOrganizationVerificationSchema = z.object({
   profileId: z.string().uuid("Profile ID must be a valid UUID."),
-  verified: z.boolean({ required_error: "Verified boolean flag is required." }),
+  verified: z.boolean({ error: "Verified boolean flag is required." }),
 });
 
 export type ToggleOrganizationVerificationInput = z.infer<

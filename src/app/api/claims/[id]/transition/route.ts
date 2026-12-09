@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth/api-guard";
+import { logger } from "@/lib/observability/logger";
 import { claimTransitionSchema } from "@/lib/validators/claim";
 import { uuidParamSchema } from "@/lib/validators/listing";
 import { transitionClaim } from "@/services/claims";
@@ -84,6 +85,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/claims/[id]/transition",
+      event: "claim_transition_error",
+      metadata: { actorId: auth.user.id, claimId: idParsed.data, action: parsed.data.action },
+      error,
+    });
     return apiError(500, "TRANSITION_FAILED", "Unable to transition claim status.");
   }
 }

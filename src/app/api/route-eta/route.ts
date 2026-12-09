@@ -7,6 +7,7 @@ import {
   routeEtaQuerySchema,
   type RouteEtaResult,
 } from "@/lib/domain/route-eta";
+import { logger } from "@/lib/observability/logger";
 import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -100,8 +101,12 @@ export async function resolveRouteEta(
         return { route: parsed, cached: false };
       }
     }
-  } catch {
-    // Fall through cleanly to Haversine + 24 km/h deterministic fallback.
+  } catch (error) {
+    logger.warn({
+      route: "/api/route-eta",
+      event: "osrm_fallback_haversine",
+      error,
+    });
   }
 
   const fallback = buildHaversineRouteEta(origin, destination);
@@ -114,6 +119,11 @@ export async function GET(request: Request): Promise<NextResponse> {
   const rateLimit = checkRateLimit(`route-eta:ip:${clientIp}`, ROUTE_ETA_RATE_LIMIT);
 
   if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/route-eta",
+      event: "rate_limit_exceeded",
+      metadata: { retryAfterSec: rateLimit.retryAfterSec },
+    });
     return NextResponse.json(
       {
         error: {

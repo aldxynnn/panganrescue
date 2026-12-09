@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/api-guard";
 import { isSupabaseConfigured } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { updateListingSchema, uuidParamSchema } from "@/lib/validators/listing";
 import { getSurplusListingById, ServiceError, updateSurplusListing } from "@/services/listings";
@@ -50,6 +51,12 @@ export async function GET(_request: Request, context: RouteContext) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/listings/[id]",
+      event: "listing_get_error",
+      metadata: { listingId: idParsed.data },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to retrieve surplus listing.");
   }
 }
@@ -95,6 +102,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/listings/[id]",
+      event: "listing_update_error",
+      metadata: { actorId: auth.user.id, listingId: idParsed.data },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to update surplus listing.");
   }
 }

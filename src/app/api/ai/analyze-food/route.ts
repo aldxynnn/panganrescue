@@ -14,6 +14,7 @@ import {
   type AllowedImageMimeType,
 } from "@/lib/domain/upload";
 import type { Locale } from "@/lib/i18n/types";
+import { logger } from "@/lib/observability/logger";
 import { checkCompositeRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +121,11 @@ export async function analyzeFoodWithGeminiOrFallback(params: {
     });
 
     if (!response.ok) {
+      logger.warn({
+        route: "/api/ai/analyze-food",
+        event: "gemini_upstream_non_ok",
+        metadata: { status: response.status, model },
+      });
       return makeFallback("upstream_error");
     }
 
@@ -142,6 +148,12 @@ export async function analyzeFoodWithGeminiOrFallback(params: {
   } catch (error) {
     const isTimeout =
       error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    logger.warn({
+      route: "/api/ai/analyze-food",
+      event: isTimeout ? "gemini_upstream_timeout" : "gemini_upstream_error",
+      metadata: { model },
+      error,
+    });
     return makeFallback(isTimeout ? "upstream_timeout" : "upstream_error");
   }
 }
@@ -159,6 +171,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   );
 
   if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/ai/analyze-food",
+      event: "rate_limit_exceeded",
+      metadata: { actorId: auth.user.id, retryAfterSec: rateLimit.retryAfterSec },
+    });
     return apiError(
       429,
       "RATE_LIMITED",

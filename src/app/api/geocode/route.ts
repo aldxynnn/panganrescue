@@ -6,13 +6,48 @@ import {
   normalizePhotonResponse,
   reverseGeocodeQuerySchema,
 } from "@/lib/domain/geocoding";
+import { logger } from "@/lib/observability/logger";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const GEOCODE_RATE_LIMIT = {
+  limit: 40,
+  windowMs: 60_000,
+} as const;
 
 const USER_AGENT = "PanganRescue/2.0 (https://panganrescue.vercel.app; civic-tech food rescue)";
 const UPSTREAM_TIMEOUT_MS = 4500;
 
 export async function GET(request: Request): Promise<NextResponse> {
+  const clientIp = extractClientIp(request);
+  const rateLimit = checkRateLimit(`geocode:ip:${clientIp}`, GEOCODE_RATE_LIMIT);
+
+  if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/geocode",
+      event: "rate_limit_exceeded",
+      metadata: { retryAfterSec: rateLimit.retryAfterSec },
+    });
+    return NextResponse.json(
+      {
+        error: {
+          code: "RATE_LIMITED",
+          message: "Too many geocoding requests. Please wait before retrying.",
+        },
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSec) },
+      },
+    );
+  }
+
+  const rateHeaders = {
+    "X-RateLimit-Limit": String(rateLimit.limit),
+    "X-RateLimit-Remaining": String(rateLimit.remaining),
+  };
+
   const { searchParams } = new URL(request.url);
   const rawLat = searchParams.get("lat");
   const rawLng = searchParams.get("lng");
@@ -55,16 +90,29 @@ export async function GET(request: Request): Promise<NextResponse> {
       });
 
       if (!response.ok) {
-        return NextResponse.json({ address: null, source: "nominatim" });
+        logger.warn({
+          route: "/api/geocode",
+          event: "nominatim_reverse_non_ok",
+          metadata: { status: response.status },
+        });
+        return NextResponse.json({ address: null, source: "nominatim" }, { headers: rateHeaders });
       }
 
       const json: unknown = await response.json();
-      return NextResponse.json({
-        address: normalizeNominatimReverseResponse(json),
-        source: "nominatim",
+      return NextResponse.json(
+        {
+          address: normalizeNominatimReverseResponse(json),
+          source: "nominatim",
+        },
+        { headers: rateHeaders },
+      );
+    } catch (error) {
+      logger.warn({
+        route: "/api/geocode",
+        event: "nominatim_reverse_failed",
+        error,
       });
-    } catch {
-      return NextResponse.json({ address: null, source: "nominatim" });
+      return NextResponse.json({ address: null, source: "nominatim" }, { headers: rateHeaders });
     }
   }
 
@@ -109,11 +157,15 @@ export async function GET(request: Request): Promise<NextResponse> {
       const json: unknown = await response.json();
       const results = normalizePhotonResponse(json);
       if (results.length > 0) {
-        return NextResponse.json({ results, source: "photon" });
+        return NextResponse.json({ results, source: "photon" }, { headers: rateHeaders });
       }
     }
-  } catch {
-    // Fall through cleanly to Nominatim fallback.
+  } catch (error) {
+    logger.warn({
+      route: "/api/geocode",
+      event: "photon_search_fallback",
+      error,
+    });
   }
 
   // 2) Fallback to Nominatim restricted to Indonesia
@@ -136,14 +188,21 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     if (response.ok) {
       const json: unknown = await response.json();
-      return NextResponse.json({
-        results: normalizeNominatimResponse(json),
-        source: "nominatim",
-      });
+      return NextResponse.json(
+        {
+          results: normalizeNominatimResponse(json),
+          source: "nominatim",
+        },
+        { headers: rateHeaders },
+      );
     }
-  } catch {
-    // Non-fatal: user can still drag the map pin manually.
+  } catch (error) {
+    logger.warn({
+      route: "/api/geocode",
+      event: "nominatim_search_failed",
+      error,
+    });
   }
 
-  return NextResponse.json({ results: [], source: "nominatim" });
+  return NextResponse.json({ results: [], source: "nominatim" }, { headers: rateHeaders });
 }

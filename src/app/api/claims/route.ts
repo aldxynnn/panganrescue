@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiRole, requireApiUser } from "@/lib/auth/api-guard";
+import { logger } from "@/lib/observability/logger";
 import { claimsQuerySchema } from "@/lib/validators/claim";
 import { claimListingSchema } from "@/lib/validators/listing";
 import { createClaim, listClaims } from "@/services/claims";
@@ -60,6 +61,12 @@ export async function GET(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/claims",
+      event: "claims_list_error",
+      metadata: { actorId: auth.user.id },
+      error,
+    });
     return apiError(500, "INTERNAL_ERROR", "Unable to fetch claims.");
   }
 }
@@ -94,6 +101,12 @@ export async function POST(request: Request) {
     if (error instanceof ServiceError) {
       return apiError(error.status, error.code, error.message);
     }
+    logger.error({
+      route: "/api/claims",
+      event: "claim_create_error",
+      metadata: { actorId: auth.user.id, listingId: parsed.data.listingId },
+      error,
+    });
     return apiError(500, "CLAIM_FAILED", "Unable to claim surplus listing.");
   }
 }

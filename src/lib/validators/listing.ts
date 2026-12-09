@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isTrustedStorageUrl } from "@/lib/domain/upload";
 
 export const FOOD_CATEGORIES = [
@@ -50,18 +50,18 @@ export const createListingSchema = z.object({
     .min(3, "Listing title must be at least 3 characters.")
     .max(120, "Listing title must be 120 characters or fewer."),
   foodCategory: z.enum(FOOD_CATEGORIES, {
-    errorMap: () => ({ message: "Select a valid food category." }),
+    error: "Select a valid food category.",
   }),
   storageType: z.enum(STORAGE_TYPES, {
-    errorMap: () => ({ message: "Select a valid storage temperature tier." }),
+    error: "Select a valid storage temperature tier.",
   }),
   quantityPortions: z
-    .number({ invalid_type_error: "Portions must be a whole number." })
+    .number({ error: "Portions must be a whole number." })
     .int("Portions must be a whole number.")
     .positive("Portions must be greater than zero.")
     .max(5000, "Portions cannot exceed 5,000."),
   weightKg: z
-    .number({ invalid_type_error: "Weight must be a valid number." })
+    .number({ error: "Weight must be a valid number." })
     .finite("Weight must be a finite number.")
     .min(0.1, "Weight must be at least 0.1 kg.")
     .max(5000, "Weight cannot exceed 5,000 kg."),
@@ -74,12 +74,12 @@ export const createListingSchema = z.object({
     .min(5, "Pickup address must be at least 5 characters.")
     .max(300, "Pickup address must be 300 characters or fewer."),
   latitude: z
-    .number({ invalid_type_error: "Latitude must be a number." })
+    .number({ error: "Latitude must be a number." })
     .finite()
     .min(-90, "Latitude must be between -90 and 90.")
     .max(90, "Latitude must be between -90 and 90."),
   longitude: z
-    .number({ invalid_type_error: "Longitude must be a number." })
+    .number({ error: "Longitude must be a number." })
     .finite()
     .min(-180, "Longitude must be between -180 and 180.")
     .max(180, "Longitude must be between -180 and 180."),
@@ -167,7 +167,7 @@ export type ListingsQueryInput = z.infer<typeof listingsQuerySchema>;
 export const claimListingSchema = z.object({
   listingId: z.string().uuid("Listing ID must be a valid UUID."),
   portions: z
-    .number({ invalid_type_error: "Portions must be a whole number." })
+    .number({ error: "Portions must be a whole number." })
     .int("Portions must be a whole number.")
     .positive("Portions must be greater than zero.")
     .max(5000, "Requested portions exceed maximum single-claim limit."),

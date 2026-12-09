@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isTrustedStorageUrl } from "@/lib/domain/upload";
 
 export const safetyChecklistSchema = z.object({
@@ -66,14 +66,14 @@ export const claimTransitionSchema = z
         .nullable()
         .optional(),
       podLat: z
-        .number({ invalid_type_error: "POD latitude must be a finite number." })
+        .number({ error: "POD latitude must be a finite number." })
         .finite()
         .min(-90, "POD latitude must be between -90 and 90.")
         .max(90, "POD latitude must be between -90 and 90.")
         .nullable()
         .optional(),
       podLng: z
-        .number({ invalid_type_error: "POD longitude must be a finite number." })
+        .number({ error: "POD longitude must be a finite number." })
         .finite()
         .min(-180, "POD longitude must be between -180 and 180.")
         .max(180, "POD longitude must be between -180 and 180.")
@@ -95,7 +95,7 @@ export const claimTransitionSchema = z
       const hasLng = val.podLng !== undefined && val.podLng !== null;
       if (hasLat !== hasLng) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Both podLat and podLng must be provided together.",
           path: ["podLat"],
         });
