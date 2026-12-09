@@ -60,11 +60,52 @@ async function setupDeterministicPage(page: Page): Promise<string[]> {
     await route.fulfill({ status: 204, body: "" });
   });
 
+  await page.route("https://basemaps.cartocdn.com/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: OFFLINE_MAPLIBRE_STYLE,
+    });
+  });
+
   await page.route("https://*.basemaps.cartocdn.com/**", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "image/png",
       body: TRANSPARENT_PNG_1X1,
+    });
+  });
+
+  await page.route("**/api/geocode**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("lat")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          address: "Jl. Braga No. 57, Sumur Bandung, Kota Bandung",
+          source: "nominatim",
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        results: [
+          {
+            id: "photon-braga-1",
+            label: "Jl. Braga No. 57, Sumur Bandung, Kota Bandung",
+            secondaryLabel: "Kota Bandung, Jawa Barat",
+            latitude: -6.9178,
+            longitude: 107.6094,
+            source: "photon",
+          },
+        ],
+        source: "photon",
+      }),
     });
   });
 
@@ -83,7 +124,7 @@ async function expectNoHorizontalOverflow(page: Page, contextLabel: string) {
 }
 
 test.describe("PanganRescue Critical Public & Auth Flows", () => {
-  test("Landing page (/) defaults to Indonesian, renders live/demo impact metrics and CTAs with zero console errors", async ({
+  test("Landing page (/) defaults to Indonesian, renders clustered MapLibre map, KPIs, and public footer with zero console errors", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);
@@ -112,9 +153,10 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(rescueCta).toHaveAttribute("href", "/rescue");
     await expect(impactCta).toHaveAttribute("href", "/impact");
 
-    await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
-      timeout: 15_000,
-    });
+    const mapRegion = page.locator('[data-testid="rescue-map-region"]');
+    await expect(mapRegion).toHaveAttribute("data-clustered", "true");
+    await expect(mapRegion.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+
     await expect(page.getByText("3 mendesak aktif")).toBeVisible();
     await expect(page.getByText("Nasi Box Banquet & Ayam Panggang Menteng").first()).toBeVisible();
 
@@ -122,10 +164,19 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await page.getByRole("button", { name: "Bandung", exact: true }).click();
     await expect(page.getByText("Roti Tawar Gandum & Croissant Sore Braga").first()).toBeVisible();
 
+    // Public Footer with GitHub, docs, and privacy links
+    const footer = page.getByTestId("public-footer");
+    await expect(footer).toBeVisible();
+    await expect(footer.getByRole("link", { name: /Repositori GitHub/i })).toBeVisible();
+    await expect(footer.getByRole("link", { name: /Kebijakan Privasi/i })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+
     expect(errors).toEqual([]);
   });
 
-  test("Bilingual ID | EN toggle switches copy cleanly, persists across navigation & reload, and causes zero errors", async ({
+  test("Bilingual ID | EN toggle switches header, hero, KPI cards, and footer synchronously without flicker and persists across reload", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);
@@ -146,6 +197,10 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
         level: 1,
         name: /Redistribute safe surplus food before the clock hits zero/i,
       }),
+    ).toBeVisible();
+    await expect(page.getByText("Portions Delivered").first()).toBeVisible();
+    await expect(
+      page.getByTestId("public-footer").getByRole("link", { name: /Privacy Policy/i }),
     ).toBeVisible();
 
     // Persists across route navigation & reload
@@ -170,17 +225,34 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Public /rescue renders split-screen MapLibre map + live feed and filters by urgency & storage", async ({
+  test("Public /rescue renders split-screen clustered MapLibre map, dynamic radius subtitle, filters, and footer", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/rescue", { waitUntil: "domcontentloaded" });
 
-    const mapCanvas = page.locator('[data-testid="rescue-map-region"] canvas').first();
+    const mapRegion = page.locator('[data-testid="rescue-map-region"]');
+    await expect(mapRegion).toHaveAttribute("data-clustered", "true");
+    const mapCanvas = mapRegion.locator("canvas").first();
     await expect(mapCanvas).toBeVisible({ timeout: 15_000 });
 
-    const firstFeedHeading = page.getByRole("heading", { level: 2 }).first();
+    // Dynamic radius subtitle matches active default radius button (10 km, never hardcoded 15 km)
+    await expect(page.getByRole("button", { name: "10 km", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByText(/dalam radius 10 km dari Jakarta Pusat/i)).toBeVisible();
+
+    // Switching radius buttons dynamically updates subtitle text
+    await page.getByRole("button", { name: "5 km", exact: true }).click();
+    await expect(page.getByText(/dalam radius 5 km dari Jakarta Pusat/i)).toBeVisible();
+    await page.getByRole("button", { name: "25 km", exact: true }).click();
+    await expect(page.getByText(/dalam radius 25 km dari Jakarta Pusat/i)).toBeVisible();
+    await page.getByRole("button", { name: "10 km", exact: true }).click();
+    await expect(page.getByText(/dalam radius 10 km dari Jakarta Pusat/i)).toBeVisible();
+
+    const firstFeedHeading = page.locator("main h2").first();
     await expect(firstFeedHeading).toBeVisible();
 
     const mapBox = await mapCanvas.boundingBox();
@@ -195,7 +267,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await page.locator("#rescueUrgencyFilter").click();
     await page.getByRole("option", { name: /Kritis/i }).click();
 
-    const criticalHeadings = page.locator("h2");
+    const criticalHeadings = page.locator("main h2");
     await expect(criticalHeadings.first()).toBeVisible();
     const countAfterUrgency = await criticalHeadings.count();
     expect(countAfterUrgency).toBeGreaterThan(0);
@@ -209,7 +281,9 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await page.getByRole("option", { name: /Beku/i }).click();
 
     await expect(page.getByText(/Rendang Sapi Beku/i).first()).toBeVisible();
-    await expect(page.locator("h2")).toHaveCount(1);
+    await expect(page.locator("main h2")).toHaveCount(1);
+
+    await expect(page.getByTestId("public-footer")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -219,7 +293,6 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     const errors = await setupDeterministicPage(page);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Hold client /api/listings/nearby refetch open to prove SSR initialListings render immediately
     await page.route("**/api/listings/nearby**", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 4000));
       await route.continue();
@@ -227,12 +300,13 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
 
     await page.goto("/rescue", { waitUntil: "domcontentloaded" });
 
-    // Feed card should appear immediately from SSR initialData (not stuck on 4 loading skeletons)
     await expect(
       page.getByRole("button", { name: "Nasi Box Banquet & Ayam Panggang Menteng" }),
     ).toBeVisible({ timeout: 2500 });
 
-    // Client buttons like ID | EN toggle remain immediately responsive
+    // Wait for client hydration (MapLibre client region mounts) while /api/listings/nearby is still held open
+    await expect(page.locator('[data-testid="rescue-map-region"]')).toBeVisible({ timeout: 5000 });
+
     await page.getByTestId("lang-en").click();
     await expect(
       page.getByRole("heading", { level: 1, name: /Live Surplus Rescue Map/i }),
@@ -284,7 +358,16 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       const errors = await setupDeterministicPage(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
-      for (const route of ["/", "/rescue", "/impact", "/login", "/register"] as const) {
+      for (const route of [
+        "/",
+        "/rescue",
+        "/impact",
+        "/privacy",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password",
+      ] as const) {
         await page.goto(route, { waitUntil: "domcontentloaded" });
         if (route === "/rescue") {
           await expect(
@@ -313,7 +396,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     });
   }
 
-  test("Public /impact renders KPI cards, Recharts charts, and anonymized rescues with zero PII", async ({
+  test("Public /impact renders KPI cards, Recharts charts, footer, and anonymized rescues with zero PII", async ({
     page,
     request,
   }) => {
@@ -335,6 +418,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(await charts.count()).toBeGreaterThanOrEqual(2);
 
     await expect(page.getByText(/Penyelamatan Terverifikasi Terbaru/i)).toBeVisible();
+    await expect(page.getByTestId("public-footer")).toBeVisible();
 
     const bodyText = await page.locator("main").innerText();
     expect(bodyText).not.toMatch(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/);
@@ -360,7 +444,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Quick Demo Account panel on /login prefills credentials for all 4 seeded roles", async ({
+  test("Login demo panel & Forgot Password / Reset Password flows work cleanly", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);
@@ -382,10 +466,63 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       await expect(passwordInput).toHaveValue("PanganDemo2026!");
     }
 
+    // Navigate to Forgot Password via login link
+    await page.getByRole("link", { name: /Lupa kata sandi\?/i }).click();
+    await expect(page).toHaveURL(/\/forgot-password/);
+    await expect(page.getByRole("heading", { name: /Lupa kata sandi\?/i })).toBeVisible();
+
+    // Invalid email triggers Zod validation error
+    await page.locator("#email").fill("not-an-email");
+    await page.getByRole("button", { name: /Kirim Tautan Atur Ulang/i }).click();
+    await expect(page.getByText(/valid email/i)).toBeVisible();
+
+    // Reset password without recovery token displays clear expired/invalid notice
+    await page.goto("/reset-password?error=expired", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Tautan pemulihan tidak valid/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Minta Tautan Baru/i })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+
     expect(errors).toEqual([]);
   });
 
-  test("Unauthenticated /dashboard redirects to /login while protected APIs return JSON 401", async ({
+  test("Register page includes Map Pin Picker with geocoding autocomplete, confirm password, and Terms checkbox", async ({
+    page,
+  }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/register", { waitUntil: "networkidle" });
+
+    await expect(page.locator('[data-testid="register-pin-map"] canvas').first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Type query to trigger debounced geocoding autocomplete
+    const addressInput = page.locator("#address");
+    await addressInput.fill("Jl. Braga");
+    const suggestion = page.getByRole("option", { name: /Jl\. Braga No\. 57/i });
+    await expect(suggestion).toBeVisible({ timeout: 5000 });
+    await suggestion.click();
+
+    await expect(addressInput).toHaveValue(/Jl\. Braga No\. 57/);
+    await expect(page.getByTestId("register-pin-coords")).toContainText("-6.91780, 107.60940");
+
+    // Verify confirm password mismatch & terms checkbox Zod validation
+    await page.locator("#fullName").fill("Nadia Kusuma");
+    await page.locator("#organizationName").fill("Relawan Jalanan Braga");
+    await page.locator("#email").fill("nadia@braga.example.id");
+    await page.locator("#password").fill("StrongPass123!");
+    await page.locator("#confirmPassword").fill("MismatchPass123!");
+    await page.getByRole("button", { name: /Buat Akun/i }).click();
+
+    await expect(page.getByText(/Passwords do not match/i)).toBeVisible();
+    await expect(page.getByText(/Terms & Conditions/i).first()).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Unauthenticated /dashboard redirects to /login while protected APIs & cron return JSON 401", async ({
     page,
     request,
   }) => {
@@ -395,7 +532,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole("heading", { name: /Masuk ke PanganRescue/i })).toBeVisible();
 
-    for (const endpoint of ["/api/auth/me", "/api/admin/organizations"]) {
+    for (const endpoint of ["/api/auth/me", "/api/admin/organizations", "/api/cron/reseed-demo"]) {
       const response = await request.get(endpoint, { maxRedirects: 0 });
       expect(response.status()).toBe(401);
       expect(response.headers()["content-type"]).toContain("application/json");

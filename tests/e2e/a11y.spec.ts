@@ -31,6 +31,14 @@ async function stubMapTiles(page: Page) {
     await route.fulfill({ status: 204, body: "" });
   });
 
+  await page.route("https://basemaps.cartocdn.com/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: OFFLINE_MAPLIBRE_STYLE,
+    });
+  });
+
   await page.route("https://*.basemaps.cartocdn.com/**", async (route) => {
     await route.fulfill({
       status: 200,
@@ -41,7 +49,16 @@ async function stubMapTiles(page: Page) {
 }
 
 test.describe("WCAG 2.1 AA Accessibility Audit", () => {
-  for (const route of ["/", "/rescue", "/impact", "/login", "/register"] as const) {
+  for (const route of [
+    "/",
+    "/rescue",
+    "/impact",
+    "/privacy",
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+  ] as const) {
     test(`Page ${route} has zero critical or serious axe-core violations`, async ({ page }) => {
       await stubMapTiles(page);
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -53,6 +70,12 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
         });
       }
 
+      if (route === "/register") {
+        await expect(page.locator('[data-testid="register-pin-map"] canvas').first()).toBeVisible({
+          timeout: 15_000,
+        });
+      }
+
       if (route === "/impact") {
         await expect(page.locator("svg.recharts-surface").first()).toBeVisible({
           timeout: 10_000,
@@ -60,7 +83,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
       }
 
       const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]);
-      if (route === "/" || route === "/rescue") {
+      if (route === "/" || route === "/rescue" || route === "/register") {
         builder.exclude(".maplibregl-map");
       }
 

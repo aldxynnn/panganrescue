@@ -3,6 +3,7 @@ import { buildDemoPublicImpactSummary } from "@/lib/domain/demo-data";
 import {
   DEFAULT_RADIUS_KM,
   DEFAULT_SEARCH_COORDINATES,
+  RADIUS_OPTIONS_KM,
   computeRescuePriorityScore,
   createRadiusCircleGeoJson,
   formatDistanceKm,
@@ -14,13 +15,14 @@ import { toggleOrganizationVerificationSchema } from "@/lib/validators/admin";
 import { nearbyListingsQuerySchema } from "@/lib/validators/matching";
 
 describe("geospatial matching Zod validators", () => {
-  it("applies default Jakarta coordinates and 15 km radius when omitted", () => {
+  it("applies default Jakarta coordinates and active default radius option when omitted", () => {
     const parsed = nearbyListingsQuerySchema.safeParse({});
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.lat).toBe(DEFAULT_SEARCH_COORDINATES.latitude);
       expect(parsed.data.lng).toBe(DEFAULT_SEARCH_COORDINATES.longitude);
       expect(parsed.data.radiusKm).toBe(DEFAULT_RADIUS_KM);
+      expect(RADIUS_OPTIONS_KM).toContain(DEFAULT_RADIUS_KM);
     }
   });
 

@@ -1,7 +1,13 @@
 import type { User } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { requireApiRole, requireApiUser, type ApiAuthClient } from "@/lib/auth/api-guard";
-import { loginSchema, registerSchema } from "@/lib/validators/auth";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  sanitizeAuthRedirectPath,
+} from "@/lib/validators/auth";
 import { claimListingSchema } from "@/lib/validators/listing";
 import type { ProfileRow, UserRole } from "@/types/database";
 
@@ -115,27 +121,65 @@ describe("Zod auth and claim validators", () => {
     ).toBe(false);
   });
 
-  it("requires organizationName for non-individual accounts and forbids admin signup", () => {
+  it("requires organizationName for non-individual accounts, matching confirmPassword, coords, accepted terms, and forbids admin signup", () => {
     const validStreetOutreach = registerSchema.safeParse({
       fullName: "Nadia Kusuma",
       email: "tim@pedulibandung.example.id",
       password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
       role: "recipient",
       organizationType: "street_outreach",
       organizationName: "Relawan Jalanan Braga",
       phone: "+628172200502",
       address: "Jl. Braga No. 57, Bandung",
+      latitude: -6.9178,
+      longitude: 107.6094,
+      acceptTerms: true,
     });
     expect(validStreetOutreach.success).toBe(true);
+
+    const mismatchedPassword = registerSchema.safeParse({
+      fullName: "Nadia Kusuma",
+      email: "tim@pedulibandung.example.id",
+      password: "StrongPassword123!",
+      confirmPassword: "DifferentPassword123!",
+      role: "recipient",
+      organizationType: "street_outreach",
+      organizationName: "Relawan Jalanan Braga",
+      address: "Jl. Braga No. 57, Bandung",
+      latitude: -6.9178,
+      longitude: 107.6094,
+      acceptTerms: true,
+    });
+    expect(mismatchedPassword.success).toBe(false);
+
+    const unacceptedTerms = registerSchema.safeParse({
+      fullName: "Nadia Kusuma",
+      email: "tim@pedulibandung.example.id",
+      password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
+      role: "recipient",
+      organizationType: "street_outreach",
+      organizationName: "Relawan Jalanan Braga",
+      address: "Jl. Braga No. 57, Bandung",
+      latitude: -6.9178,
+      longitude: 107.6094,
+      acceptTerms: false,
+    });
+    expect(unacceptedTerms.success).toBe(false);
 
     const missingOrgName = registerSchema.safeParse({
       fullName: "Nadia Kusuma",
       email: "tim@pedulibandung.example.id",
       password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
       role: "recipient",
       organizationType: "orphanage",
       organizationName: "",
       address: "Jl. Dipati Ukur, Bandung",
+      latitude: -6.8915,
+      longitude: 107.6191,
+      acceptTerms: true,
     });
     expect(missingOrgName.success).toBe(false);
 
@@ -143,11 +187,38 @@ describe("Zod auth and claim validators", () => {
       fullName: "Intruder",
       email: "intruder@example.id",
       password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
       role: "admin",
       organizationType: "individual",
-      address: "Jakarta",
+      address: "Jakarta Pusat",
+      latitude: -6.1944,
+      longitude: 106.8229,
+      acceptTerms: true,
     });
     expect(adminEscalationAttempt.success).toBe(false);
+  });
+
+  it("validates forgot/reset password schemas and sanitizes auth redirect paths", () => {
+    expect(forgotPasswordSchema.safeParse({ email: "ops@braga.id" }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: "invalid" }).success).toBe(false);
+
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "NewStrongPassword1!",
+        confirmPassword: "NewStrongPassword1!",
+      }).success,
+    ).toBe(true);
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "NewStrongPassword1!",
+        confirmPassword: "WrongPassword1!",
+      }).success,
+    ).toBe(false);
+
+    expect(sanitizeAuthRedirectPath("/reset-password")).toBe("/reset-password");
+    expect(sanitizeAuthRedirectPath("https://evil.example.com")).toBe("/dashboard");
+    expect(sanitizeAuthRedirectPath("//evil.example.com")).toBe("/dashboard");
+    expect(sanitizeAuthRedirectPath(null)).toBe("/dashboard");
   });
 
   it("validates claim payload UUID and positive integer portions", () => {
