@@ -1,6 +1,6 @@
 # PanganRescue
 
-Rescuing surplus restaurant food before it's wasted.
+Real-time food surplus rescue and redistribution platform connecting commercial kitchens with social organizations, food banks, and volunteer couriers.
 
 [![CI](https://github.com/aldxynnn/panganrescue/actions/workflows/ci.yml/badge.svg)](https://github.com/aldxynnn/panganrescue/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F5132.svg)](./LICENSE)
@@ -8,25 +8,17 @@ Rescuing surplus restaurant food before it's wasted.
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-0F5132?logo=typescript&logoColor=white)
 ![Supabase PostGIS](https://img.shields.io/badge/Supabase-PostGIS-0F5132?logo=supabase&logoColor=white)
 
-**Links:** [Live Demo](https://panganrescue.vercel.app/) · [Live Rescue Map](https://panganrescue.vercel.app/rescue) · [1-Click 4-Role Demo Login](https://panganrescue.vercel.app/login) · [Releases](https://github.com/aldxynnn/panganrescue/releases)
+**Live Demo:** [panganrescue.vercel.app](https://panganrescue.vercel.app/) · **Rescue Map:** [/rescue](https://panganrescue.vercel.app/rescue) · **1-Click 4-Role Demo Login:** [/login](https://panganrescue.vercel.app/login)
 
 ---
 
-**What:** A platform where restaurants post surplus food, social organizations claim it, and volunteer couriers deliver it.
+## Overview & Key Engineering Decisions
 
-**Why:** A lot of edible food from restaurants is thrown away, while orphanages and food banks nearby need it. The hard part is coordinating quickly before the food expires.
+Commercial kitchens, bakeries, and restaurants discard edible surplus food daily while nearby orphanages and food banks operate within tight evening distribution windows. Coordinating rescue pickups quickly — without double-booking or letting expired food slip through — is primarily a concurrency and geospatial problem.
 
-**Key decisions**
-- **Row locking (`SELECT ... FOR UPDATE`) when claiming food** — so two recipients can never claim the same donation at the same moment.
-- **PostGIS** — to find nearby food and to confirm delivery only when the courier is within 250 m of the destination.
-- **Row Level Security in Supabase** — access rules live in the database (`FORCE ROW LEVEL SECURITY`), so a bug in the frontend can't leak another user's data.
-
-**What I learned**
-- How race conditions actually happen and how to test for them.
-- Putting security rules in the database instead of only in the app.
-- Cutting scope: the core flow (post → claim → deliver) matters most.
-
-**How I built this:** AI-assisted development. I owned the product flow, data model, and security rules, and I reviewed and tested everything shipped.
+- **Atomic claim locking (`SELECT ... FOR UPDATE`):** Claiming a surplus listing runs inside a `SECURITY DEFINER` PostgreSQL RPC with row-level locking and a partial unique index (`claims_one_active_per_listing_idx`), guaranteeing two recipients cannot claim the same batch simultaneously.
+- **PostGIS geospatial matching & delivery verification:** `find_nearby_surplus_listings` queries GiST-indexed `geography(Point, 4326)` columns (`ST_DWithin`), and `confirm_claim_delivery` enforces a server-side `<= 250 m` Proof of Delivery geofence via `ST_Distance`.
+- **Database-enforced security (`FORCE ROW LEVEL SECURITY`):** Every public table enforces strict RLS policies per role, paired with strict `Content-Security-Policy` headers, Zod v4 validation (`jitless: true`), magic-byte image upload validation, and PII-redacted structured logging.
 
 ---
 
@@ -35,15 +27,15 @@ Rescuing surplus restaurant food before it's wasted.
 ### Landing & Live Rescue Map
 ![PanganRescue Landing Page](docs/screenshots/landing-desktop.png)
 
-| Desktop Split-Screen Map & Feed | Mobile Field View |
+| Desktop Split-Screen Map & Feed | Mobile Field View (PWA) |
 | :---: | :---: |
 | ![PanganRescue Desktop Rescue Map](docs/screenshots/rescue-map-desktop.png) | <img src="docs/screenshots/rescue-mobile.png" alt="PanganRescue Mobile Rescue View" width="280" /> |
 
 <details>
-<summary>More screenshots (Impact dashboard & concurrency demo)</summary>
+<summary>Additional screenshots (Impact Dashboard & Concurrency Simulator)</summary>
 
 ![PanganRescue Public Impact Dashboard](docs/screenshots/impact-dashboard.png)
-![PanganRescue Concurrency Demo](docs/screenshots/engineering-showcase.png)
+![PanganRescue Concurrency Simulator](docs/screenshots/engineering-showcase.png)
 
 </details>
 
@@ -51,56 +43,79 @@ Rescuing surplus restaurant food before it's wasted.
 
 ## Core Features
 
-- **Post surplus food:** Donors list available food with safe pickup windows (`available` → `urgent` → locked `expired`).
-- **Live map of nearby food:** PostGIS radius queries (`ST_DWithin`) rendered on MapLibre GL with marker clustering and OSRM driving ETA (with Haversine fallback).
-- **Claim with conflict protection:** Atomic `claim_surplus_listing` SQL RPC using `SELECT ... FOR UPDATE` and a partial unique index to prevent double claims.
-- **Courier pickup & delivery check:** Couriers confirm pickup and submit Proof of Delivery verified server-side within `<= 250 m` via PostGIS `ST_Distance`.
-- **Role-based dashboards:** Separate workflows for **Donor**, **Recipient**, **Courier**, and **Admin**, plus a 1-click demo login panel at `/login`.
-- **Indonesian & English UI:** Built-in `ID | EN` language switcher and mobile-friendly PWA layout.
+- **Time-bounded surplus listings:** Donors post available food with automatic expiry states (`available → urgent → locked expired`).
+- **Clustered live rescue map:** MapLibre GL vector map with native GeoJSON clustering, multi-tier tile fallback, and OSRM driving ETA (with Haversine fallback).
+- **Race-safe claiming & handover:** Atomic claiming, courier assignment, pickup confirmation, and geofenced Proof of Delivery photo uploads.
+- **4-role dashboards & instant demo:** Role-isolated views for **Donor**, **Recipient**, **Courier**, and **Admin**, with a built-in 1-click demo login panel at `/login` and `ID | EN` localization.
+- **Realtime urgent alerts:** Opt-in Supabase Realtime notifications when urgent surplus (`<= 2h`) appears within radius.
 
 ---
 
-## Architecture
+## System Architecture
 
 ```mermaid
 flowchart TB
   subgraph Client["Next.js 15 App Router + PWA"]
     UI["Landing, /rescue, /dashboard, /login"]
-    Map["MapLibre GL Map + Clustering"]
+    Map["MapLibre GL Map + GeoJSON Clustering"]
     Alerts["Supabase Realtime Urgent Alerts"]
   end
 
-  subgraph Server["API Route Handlers & Security"]
-    Guards["Strict CSP, Auth Guards, Zod Validation, Rate Limiter"]
-    APIs["/api/listings, /claims, /route-eta, /health"]
+  subgraph Edge["API Route Handlers & Security Layer"]
+    Headers["Strict CSP · HSTS · Auth Guards · Zod Validation · Rate Limiter"]
+    APIs["/api/listings, /claims, /route-eta, /ai, /health, /admin/audit-logs"]
   end
 
-  subgraph Data["Supabase PostgreSQL + PostGIS + Storage"]
-    PostGIS["PostGIS Geography (ST_DWithin + <= 250m POD Geofence)"]
-    RPCs["FOR UPDATE SQL RPCs (Atomic Claims & Handover)"]
-    Storage["Supabase Storage (MIME/magic-byte & size checks)"]
+  subgraph Data["Supabase PostgreSQL + PostGIS + Storage (Migrations 001–008)"]
+    PostGIS["PostGIS GiST Geography (ST_DWithin + <= 250m POD Geofence)"]
+    RPCs["SECURITY DEFINER FOR UPDATE RPCs"]
+    Audit["Append-Only audit_logs (FORCE RLS Admin-Only)"]
+    Storage["Supabase Storage (Magic-Byte <= 5MB + UUID Paths)"]
   end
 
-  Client -->|HTTPS| Guards --> APIs
+  Client -->|HTTPS| Headers --> APIs
   APIs -->|RLS + RPCs| PostGIS
   APIs -->|Atomic Transactions| RPCs
+  APIs -->|Admin Read| Audit
   APIs -->|Scoped Upload| Storage
   PostGIS -->|postgres_changes| Alerts
 ```
 
-Full architecture, security controls, and migration notes are in [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
+Full architectural design, migration breakdown, and security controls are in [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
+
+---
+
+## Repository Structure
+
+```text
+panganrescue/
+├── .github/workflows/ci.yml    # Lint, typecheck, Vitest, Next.js build & Playwright E2E/WCAG
+├── src/
+│   ├── app/                    # Next.js 15 App Router pages & /api/* route handlers
+│   ├── components/             # MapLibre map, dashboards, auth, handover & UI primitives
+│   ├── hooks/                  # Client state, Realtime alerts & geolocation hooks
+│   └── lib/                    # Supabase clients, Zod schemas, rate limiter, logger, OSRM/AI fallbacks
+├── supabase/
+│   ├── migrations/             # Sequential SQL migrations (001–008: PostGIS, RLS, RPCs, audit logs)
+│   └── seed.sql                # Jabodetabek & Bandung corridor demo seed
+├── tests/                      # Vitest unit/domain tests & Playwright E2E/WCAG suites
+├── docs/screenshots/           # Desktop & mobile screenshots
+├── ARCHITECTURE.md             # System architecture & migration index
+├── SECURITY.md                 # Security controls & disclosure policy
+└── CHANGELOG.md                # Release history
+```
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS, Radix UI, TanStack Query, MapLibre GL
-- **Backend & Data:** Supabase (PostgreSQL, PostGIS, Auth, Realtime, Storage, Row Level Security), Zod
-- **Testing & CI:** Vitest, Playwright (`@axe-core/playwright`), ESLint, Prettier, GitHub Actions, Vercel
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript (`strict: true`), Tailwind CSS, Radix UI, TanStack Query v5, MapLibre GL JS
+- **Backend & Geospatial:** Supabase (PostgreSQL, PostGIS, Auth, Realtime, Storage, `FORCE RLS`, SQL RPCs), Zod v4
+- **Testing & CI:** Vitest, Playwright (`@axe-core/playwright`), ESLint 9, Prettier, GitHub Actions, Vercel
 
 ---
 
-## Getting Started
+## Local Setup & Migrations
 
 ```bash
 git clone https://github.com/aldxynnn/panganrescue.git
@@ -109,9 +124,9 @@ npm install
 cp .env.example .env.local
 ```
 
-Apply SQL migrations in `supabase/migrations/` (`001`–`008`) in order via Supabase CLI (`supabase db push`) or the SQL Editor, then optionally load `supabase/seed.sql`.
+Apply SQL migrations in `supabase/migrations/` (`001`–`008`) in order via Supabase CLI (`supabase db push`) or the SQL Editor, followed by `supabase/seed.sql`.
 
-> **Demo mode without Supabase:** If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are left blank, public routes run with deterministic demo data.
+> **Demo Fallback Mode:** If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are omitted, public routes run in deterministic Jakarta/Tangerang/Bandung demo mode.
 
 ```bash
 npm run dev
@@ -119,33 +134,26 @@ npm run dev
 
 ---
 
-## Testing
+## Verification & Testing
 
 ```bash
-npm run lint
-npx tsc --noEmit
-npm run test          # Vitest unit tests
-npm run build
-npm run test:e2e      # Playwright E2E, CSP & accessibility tests
+npm run lint                # ESLint (--max-warnings=0)
+npx tsc --noEmit            # Strict TypeScript check
+npm run test                # Vitest unit & domain test suite
+npm run format:check        # Prettier formatting check
+npm run build               # Next.js production build
+npm run test:e2e            # Playwright E2E, CSP & WCAG 2.1 AA tests
 ```
 
 ---
 
-## Extras / Experimental
+## Additional / Experimental Features
 
-- **Interactive concurrency demo ([/engineering](https://panganrescue.vercel.app/engineering)):** An interactive demo of the `SELECT ... FOR UPDATE` claim race condition (`200 OK` vs `409 Conflict`) for reviewers.
-- **Public impact ledger ([/impact](https://panganrescue.vercel.app/impact)):** Aggregated rescued weight, portions, and estimated `CO2e` savings without PII.
-- **ESG PDF certificates:** Client-side PDF export (`jsPDF`) summarizing completed food rescues.
-- **AI photo-to-listing assistant:** Optional Gemini Vision helper to pre-fill listing fields from a food photo, with local heuristic fallback.
-- **WebRTC / jsQR handover & field sandbox ([/demo](https://panganrescue.vercel.app/demo)):** Camera QR scanner modal and interactive sandbox for testing handover and PDF export.
-
----
-
-## Related Documentation
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Architecture, migrations, and security design.
-- [SECURITY.md](SECURITY.md) — Security policy and controls.
-- [CHANGELOG.md](CHANGELOG.md) — Release history.
+- **Interactive concurrency demo ([/engineering](https://panganrescue.vercel.app/engineering)):** Live sandbox demonstrating the `SELECT ... FOR UPDATE` race-condition probe (`200 OK` vs `409 Conflict`) and PostGIS latency telemetry.
+- **Public impact ledger ([/impact](https://panganrescue.vercel.app/impact)):** Aggregated rescued weight, portions, and estimated `CO2e` charts with zero PII.
+- **ESG PDF certificates:** Client-side `jsPDF` export summarizing completed food rescues.
+- **AI photo-to-listing helper:** Optional Gemini Vision endpoint (`/api/ai/analyze-food`) with deterministic local heuristic fallback.
+- **WebRTC / jsQR handover & field sandbox ([/demo](https://panganrescue.vercel.app/demo)):** Camera QR scanner modal and interactive demo utilities.
 
 ## License
 
