@@ -275,7 +275,10 @@ export function AdminOrganizationsView() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="brand" className="font-mono text-[10px] uppercase">
+                            <Badge
+                              variant="brand"
+                              className="font-mono text-xs uppercase tracking-wider"
+                            >
                               {dict.common.roles[org.role]}
                             </Badge>
                             <span className="font-mono text-xs text-ink-secondary">
@@ -289,7 +292,7 @@ export function AdminOrganizationsView() {
                         <td className="px-4 py-3.5">
                           <Badge
                             variant={org.verified ? "ok" : "urgent"}
-                            className="font-mono text-[10px] uppercase"
+                            className="font-mono text-xs uppercase tracking-wider"
                           >
                             {org.verified ? dict.common.verified : dict.common.pending}
                           </Badge>
@@ -342,14 +345,14 @@ export function AdminOrganizationsView() {
                       </div>
                       <Badge
                         variant={org.verified ? "ok" : "urgent"}
-                        className="shrink-0 font-mono text-[10px] uppercase"
+                        className="shrink-0 font-mono text-xs uppercase tracking-wider"
                       >
                         {org.verified ? dict.common.verified : dict.common.pending}
                       </Badge>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                      <Badge variant="brand" className="font-mono text-[10px] uppercase">
+                      <Badge variant="brand" className="font-mono text-xs uppercase tracking-wider">
                         {dict.common.roles[org.role]}
                       </Badge>
                       <span className="font-mono">

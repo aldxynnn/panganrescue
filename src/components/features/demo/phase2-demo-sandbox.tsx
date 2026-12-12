@@ -245,7 +245,7 @@ export function Phase2DemoSandbox({ initialNowIso }: { initialNowIso: string }) 
     <div className="space-y-6">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="brand" className="font-mono uppercase">
+          <Badge variant="brand" className="font-mono uppercase tracking-wider">
             {dict.demo.eyebrow}
           </Badge>
         </div>

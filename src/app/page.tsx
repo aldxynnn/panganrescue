@@ -77,7 +77,7 @@ export default async function HomePage() {
         ).length;
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-svh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/" isAuthenticated={landingData.isAuthenticated} />
       <LandingContent
         totals={totals}

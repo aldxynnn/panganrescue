@@ -384,7 +384,7 @@ export function RescueWorkspace({
   return (
     <div className="w-full min-w-0 max-w-full space-y-4">
       {/* Header Bar */}
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
@@ -394,7 +394,7 @@ export function RescueWorkspace({
               variant={
                 dataSource === "supabase" && realtimeStatus === "subscribed" ? "ok" : "default"
               }
-              className="font-mono text-[10px] uppercase"
+              className="font-mono uppercase tracking-wider"
             >
               <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               {dataSource === "demo"
@@ -404,10 +404,10 @@ export function RescueWorkspace({
                   : dict.rescue.pollingSync}
             </Badge>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
             {dict.rescue.title}
           </h1>
-          <p className="mt-0.5 break-words text-sm text-ink-secondary">
+          <p className="mt-1 break-words text-sm text-ink-secondary">
             {interpolateMessage(dict.rescue.subtitleTemplate, {
               radius: radiusKm,
               center: centerLabel,
@@ -441,17 +441,17 @@ export function RescueWorkspace({
         </div>
       </div>
 
-      {/* Realtime Urgent Surplus Opt-In Alert Toggle */}
-      <UrgentSurplusAlertControl
-        center={center}
-        radiusKm={radiusKm}
-        onSelectListingId={handleSelectFromMap}
-        rescueHref={mode === "dashboard" ? "/dashboard/rescue" : "/rescue"}
-      />
+      {/* Unified Dispatch Utility Bar (Urgent Alerts + Filters without Nested Card Soup) */}
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        <UrgentSurplusAlertControl
+          center={center}
+          radiusKm={radiusKm}
+          onSelectListingId={handleSelectFromMap}
+          rescueHref={mode === "dashboard" ? "/dashboard/rescue" : "/rescue"}
+          embedded
+        />
 
-      {/* Filter Strip */}
-      <Card className="w-full min-w-0 overflow-hidden">
-        <CardContent className="grid min-w-0 gap-3 p-3.5 sm:grid-cols-3">
+        <div className="grid min-w-0 gap-3 p-3.5 sm:grid-cols-3 sm:px-4">
           <div className="min-w-0 space-y-1">
             <Label htmlFor="rescueUrgencyFilter" className="text-xs text-ink-secondary">
               {dict.rescue.urgencyLabel}
@@ -506,8 +506,8 @@ export function RescueWorkspace({
               </SelectContent>
             </Select>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Mobile Map / List Toggle (< 1024px) */}
       <div
@@ -523,7 +523,7 @@ export function RescueWorkspace({
           className={cn(
             "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
             mobileView === "map"
-              ? "bg-brand text-white"
+              ? "bg-brand text-brand-foreground"
               : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
           )}
         >
@@ -537,7 +537,7 @@ export function RescueWorkspace({
           className={cn(
             "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
             mobileView === "list"
-              ? "bg-brand text-white"
+              ? "bg-brand text-brand-foreground"
               : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
           )}
         >
@@ -553,7 +553,7 @@ export function RescueWorkspace({
         {/* 60% Interactive MapLibre GL Panel */}
         <div
           className={cn(
-            "relative h-[480px] w-full min-w-0 max-w-full sm:h-[540px] lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-14rem)] lg:min-h-[540px]",
+            "relative h-[480px] w-full min-w-0 max-w-full sm:h-[540px] lg:sticky lg:top-20 lg:block lg:h-[calc(100dvh-14rem)] lg:min-h-[540px]",
             mobileView === "map" ? "block" : "hidden",
           )}
         >
@@ -572,7 +572,7 @@ export function RescueWorkspace({
         {/* 40% Scrollable Live Rescue Feed */}
         <div
           className={cn(
-            "w-full min-w-0 max-w-full space-y-3 lg:block lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1",
+            "w-full min-w-0 max-w-full space-y-3 lg:block lg:max-h-[calc(100dvh-14rem)] lg:overflow-y-auto lg:pr-1",
             mobileView === "list" ? "block" : "hidden",
           )}
         >
@@ -623,10 +623,10 @@ export function RescueWorkspace({
                   }}
                   onClick={() => handleSelectFromFeed(item.id)}
                   className={cn(
-                    "w-full min-w-0 cursor-pointer overflow-hidden transition-all duration-200",
+                    "w-full min-w-0 cursor-pointer overflow-hidden transition-colors duration-150",
                     isSelected
-                      ? "border-brand bg-brand-mint/25 ring-1 ring-brand/30"
-                      : "hover:border-ink-secondary/40",
+                      ? "border-brand bg-brand-mint/30 ring-1 ring-brand/35"
+                      : "hover:border-ink-secondary/45",
                   )}
                 >
                   {item.image_url ? (
@@ -638,7 +638,7 @@ export function RescueWorkspace({
                         unoptimized
                         className="object-cover"
                       />
-                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink-primary">
+                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-ink-primary">
                         <CategoryStripIcon category={item.food_category} />
                         {categoryLabel}
                       </span>
@@ -648,15 +648,15 @@ export function RescueWorkspace({
                       className={cn(
                         "flex items-center justify-between gap-2 border-b border-border px-4 py-2",
                         isWarmFoodCategory
-                          ? "bg-brand-terracottaTint/70 text-brand-terracotta"
-                          : "bg-brand-mint/60 text-brand",
+                          ? "bg-brand-terracottaTint/80 text-brand-terracotta"
+                          : "bg-brand-mint/70 text-brand",
                       )}
                     >
-                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider">
                         <CategoryStripIcon category={item.food_category} />
                         <span className="truncate">{categoryLabel}</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums">
+                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
                         {formatDistanceKm(item.distance_km)}
                       </span>
                     </div>
@@ -664,23 +664,8 @@ export function RescueWorkspace({
 
                   <CardContent className="min-w-0 space-y-3 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="default" className="font-mono text-[10px] uppercase">
-                            <Thermometer
-                              className="h-3 w-3"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            {storageLabel}
-                          </Badge>
-                          {item.image_url ? (
-                            <Badge variant="brand" className="font-mono text-[10px] tabular-nums">
-                              {formatDistanceKm(item.distance_km)}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <h2 className="break-words text-sm font-semibold leading-snug tracking-tight text-ink-primary">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h2 className="break-words text-base font-semibold leading-snug tracking-tight text-ink-primary">
                           <button
                             type="button"
                             aria-pressed={isSelected}
@@ -693,6 +678,21 @@ export function RescueWorkspace({
                             {item.title}
                           </button>
                         </h2>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-ink-secondary">
+                          <span className="inline-flex items-center gap-1">
+                            <Thermometer
+                              className="h-3.5 w-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            {storageLabel}
+                          </span>
+                          {item.image_url ? (
+                            <span className="tabular-nums text-brand">
+                              {formatDistanceKm(item.distance_km)}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
 
                       <LiveCountdownBadge
@@ -715,11 +715,6 @@ export function RescueWorkspace({
                         <span className="truncate font-medium text-ink-primary">
                           {item.donor.organization_name ?? item.donor.full_name}
                         </span>
-                        {item.donor.verified ? (
-                          <span className="font-mono text-[10px] uppercase text-brand">
-                            {dict.common.verified}
-                          </span>
-                        ) : null}
                       </div>
                     ) : null}
 
@@ -733,7 +728,7 @@ export function RescueWorkspace({
                     </p>
 
                     {item.safety_notes ? (
-                      <p className="break-words rounded-md border border-border bg-subtle px-2.5 py-2 text-xs text-ink-secondary">
+                      <p className="break-words border-l-2 border-border pl-3 text-xs leading-relaxed text-ink-secondary">
                         {item.safety_notes}
                       </p>
                     ) : null}
@@ -775,7 +770,7 @@ export function RescueWorkspace({
                           <Link href="/login">{dict.rescue.signInToClaim}</Link>
                         </Button>
                       ) : (
-                        <span className="font-mono text-[11px] text-ink-secondary">
+                        <span className="font-mono text-xs text-ink-secondary">
                           {dataSource === "demo"
                             ? dict.rescue.demoData
                             : dict.rescue.recipientOnlyHint}
@@ -798,7 +793,7 @@ export function RescueWorkspace({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed inset-x-0 bottom-0 z-40 max-w-full rounded-t-xl border-t border-border bg-surface p-4 lg:hidden"
+            className="fixed inset-x-2 bottom-2 z-40 max-w-full rounded-lg border border-border bg-surface p-4 shadow-sm lg:hidden"
             role="dialog"
             aria-label={dict.rescue.mobileSheetAria}
           >
@@ -806,7 +801,7 @@ export function RescueWorkspace({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="brand" className="font-mono text-[10px] tabular-nums">
+                  <Badge variant="brand" className="font-mono tabular-nums">
                     {formatDistanceKm(selectedListing.distance_km)}
                   </Badge>
                   <LiveCountdownBadge
@@ -942,14 +937,14 @@ export function RescueWorkspace({
                             Math.max(1, Math.floor(claimTarget.quantity_portions / 2)),
                           )
                         }
-                        className="rounded border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium hover:border-brand"
+                        className="rounded-sm border border-border bg-subtle px-2 py-1 font-mono text-xs font-medium hover:border-brand"
                       >
                         50%
                       </button>
                       <button
                         type="button"
                         onClick={() => setClaimPortions(claimTarget.quantity_portions)}
-                        className="rounded border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium hover:border-brand"
+                        className="rounded-sm border border-border bg-subtle px-2 py-1 font-mono text-xs font-medium hover:border-brand"
                       >
                         {dict.rescue.fullOption} ({claimTarget.quantity_portions})
                       </button>

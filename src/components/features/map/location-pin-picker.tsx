@@ -450,7 +450,7 @@ export function LocationPinPicker({
                     <span className="block truncate font-medium text-ink-primary">
                       {item.label}
                     </span>
-                    <span className="block truncate font-mono text-[10px] text-ink-secondary tabular-nums">
+                    <span className="block truncate font-mono text-xs text-ink-secondary tabular-nums">
                       {item.secondaryLabel ? `${item.secondaryLabel} · ` : ""}
                       {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
                     </span>
@@ -522,7 +522,7 @@ export function LocationPinPicker({
             className="h-[210px] w-full"
           />
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3 py-2 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3 py-2 text-xs">
           <span className="text-ink-secondary">{dict.auth.pinPicker.dragPinHint}</span>
           <span
             data-testid="register-pin-coords"

@@ -65,7 +65,7 @@ export function LiveCountdownBadge({
         variant="default"
         className={cn(
           "shrink-0 font-mono tabular-nums",
-          size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-[11px]",
+          size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-xs",
           className,
         )}
       >
@@ -86,7 +86,7 @@ export function LiveCountdownBadge({
       variant={urgency}
       className={cn(
         "shrink-0 font-mono tabular-nums",
-        size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-[11px]",
+        size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-xs",
         className,
       )}
       aria-live={urgency === "critical" ? "polite" : "off"}

@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,41 +10,44 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "var(--bg-canvas)",
-        surface: "var(--bg-surface)",
-        subtle: "var(--bg-subtle)",
-        border: "var(--border-default)",
+        canvas: "rgb(var(--bg-canvas) / <alpha-value>)",
+        surface: "rgb(var(--bg-surface) / <alpha-value>)",
+        subtle: "rgb(var(--bg-subtle) / <alpha-value>)",
+        scrim: "rgb(var(--bg-scrim) / <alpha-value>)",
+        border: "rgb(var(--border-default) / <alpha-value>)",
         ink: {
-          primary: "var(--text-primary)",
-          secondary: "var(--text-secondary)",
+          primary: "rgb(var(--text-primary) / <alpha-value>)",
+          secondary: "rgb(var(--text-secondary) / <alpha-value>)",
         },
         brand: {
-          DEFAULT: "var(--brand-emerald)",
-          hover: "var(--brand-emerald-hover)",
-          mint: "var(--brand-mint)",
-          terracotta: "var(--brand-terracotta)",
-          terracottaTint: "var(--brand-terracotta-tint)",
+          DEFAULT: "rgb(var(--brand-emerald) / <alpha-value>)",
+          hover: "rgb(var(--brand-emerald-hover) / <alpha-value>)",
+          foreground: "rgb(var(--brand-foreground) / <alpha-value>)",
+          mint: "rgb(var(--brand-mint) / <alpha-value>)",
+          terracotta: "rgb(var(--brand-terracotta) / <alpha-value>)",
+          terracottaTint: "rgb(var(--brand-terracotta-tint) / <alpha-value>)",
         },
         status: {
-          ok: "var(--status-ok)",
-          urgent: "var(--status-urgent)",
-          urgentInk: "var(--status-urgent-ink)",
-          urgentTint: "var(--status-urgent-tint)",
-          critical: "var(--status-critical)",
-          criticalInk: "var(--status-critical-ink)",
-          criticalTint: "var(--status-critical-tint)",
-          expired: "var(--status-expired)",
-          expiredInk: "var(--status-expired-ink)",
+          ok: "rgb(var(--status-ok) / <alpha-value>)",
+          urgent: "rgb(var(--status-urgent) / <alpha-value>)",
+          urgentInk: "rgb(var(--status-urgent-ink) / <alpha-value>)",
+          urgentTint: "rgb(var(--status-urgent-tint) / <alpha-value>)",
+          critical: "rgb(var(--status-critical) / <alpha-value>)",
+          criticalInk: "rgb(var(--status-critical-ink) / <alpha-value>)",
+          criticalTint: "rgb(var(--status-critical-tint) / <alpha-value>)",
+          expired: "rgb(var(--status-expired) / <alpha-value>)",
+          expiredInk: "rgb(var(--status-expired-ink) / <alpha-value>)",
         },
       },
       fontFamily: {
         sans: ["var(--font-jakarta)", "system-ui", "sans-serif"],
+        display: ["var(--font-editorial)", "Georgia", "serif"],
         mono: ["var(--font-jetbrains)", "ui-monospace", "monospace"],
       },
       borderRadius: {
         lg: "0.75rem",
         md: "0.5rem",
-        sm: "0.375rem",
+        sm: "0.25rem",
       },
     },
   },

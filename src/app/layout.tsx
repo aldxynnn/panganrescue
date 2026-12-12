@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/app-providers";
 import { getServerLocale } from "@/lib/i18n/server";
@@ -8,6 +8,14 @@ import "./globals.css";
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-editorial",
   display: "swap",
 });
 
@@ -40,7 +48,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F5132",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAFAF7" },
+    { media: "(prefers-color-scheme: dark)", color: "#111513" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -49,8 +60,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const initialLocale = await getServerLocale();
 
   return (
-    <html lang={initialLocale} className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}>
-      <body className="min-h-screen overflow-x-clip bg-canvas font-sans text-ink-primary antialiased">
+    <html
+      lang={initialLocale}
+      className={`${plusJakartaSans.variable} ${newsreader.variable} ${jetBrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-svh overflow-x-clip bg-canvas font-sans text-ink-primary antialiased">
         <AppProviders initialLocale={initialLocale}>{children}</AppProviders>
       </body>
     </html>

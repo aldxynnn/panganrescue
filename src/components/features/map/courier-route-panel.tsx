@@ -158,7 +158,7 @@ function RouteFallbackCanvas({
         <circle cx="42" cy="66" r="5" fill="#0F5132" stroke="#FFFFFF" strokeWidth="2" />
         <circle cx="198" cy="52" r="5" fill="#C2410C" stroke="#FFFFFF" strokeWidth="2" />
       </svg>
-      <div className="pointer-events-none absolute bottom-2 left-2.5 flex items-center gap-2 rounded border border-border bg-surface/95 px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
+      <div className="pointer-events-none absolute bottom-2 left-2.5 flex items-center gap-2 rounded-sm border border-border bg-surface/95 px-2 py-0.5 font-mono text-xs text-ink-secondary">
         <span className="text-brand font-semibold">{originLabel}</span>
         <span>→</span>
         <span className="text-brand-terracotta font-semibold">{destinationLabel}</span>
@@ -376,7 +376,7 @@ export function CourierRoutePanel({
           </span>
           <Badge
             variant={activeRoute.source === "osrm" ? "ok" : "default"}
-            className="font-mono text-[10px]"
+            className="font-mono text-xs"
           >
             {activeRoute.source === "osrm" ? dict.routing.sourceOsrm : dict.routing.sourceFallback}
           </Badge>

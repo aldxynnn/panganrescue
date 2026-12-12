@@ -317,7 +317,7 @@ export function DonorListingsView({
                         <td className="px-4 py-3.5">
                           <Badge
                             variant={getStatusBadgeVariant(item.effective_status)}
-                            className="font-mono uppercase"
+                            className="font-mono uppercase tracking-wider"
                           >
                             {dict.common.listingStatuses[item.effective_status]}
                           </Badge>
@@ -452,7 +452,7 @@ export function DonorListingsView({
                       </div>
                       <Badge
                         variant={getStatusBadgeVariant(item.effective_status)}
-                        className="shrink-0 font-mono uppercase"
+                        className="shrink-0 font-mono uppercase tracking-wider"
                       >
                         {dict.common.listingStatuses[item.effective_status]}
                       </Badge>
@@ -606,7 +606,7 @@ export function DonorListingsView({
                 </h3>
                 <Badge
                   variant={getStatusBadgeVariant(selectedDetailListing.effective_status)}
-                  className="font-mono uppercase"
+                  className="font-mono uppercase tracking-wider"
                 >
                   {dict.common.listingStatuses[selectedDetailListing.effective_status]}
                 </Badge>
@@ -685,7 +685,7 @@ export function DonorListingsView({
                     </p>
                   </div>
                   <div className="text-right font-mono">
-                    <p className="text-[10px] uppercase text-ink-secondary">
+                    <p className="text-xs uppercase tracking-wider text-ink-secondary">
                       {dict.donor.detailHandoverCode}
                     </p>
                     <p className="font-bold text-brand">

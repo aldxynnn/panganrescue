@@ -11,7 +11,7 @@ export default function OfflinePage() {
   const { dict } = useI18n();
 
   return (
-    <main className="flex min-h-screen w-full max-w-full items-center justify-center overflow-x-clip bg-canvas px-4 py-12">
+    <main className="flex min-h-svh w-full max-w-full items-center justify-center overflow-x-clip bg-canvas px-4 py-12">
       <Card className="w-full max-w-md">
         <CardContent className="flex flex-col items-center p-8 text-center">
           <PanganRescueMark size="lg" className="mb-4" />

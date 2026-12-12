@@ -67,31 +67,31 @@ function buildPopupElement(listing: NearbySurplusListing, dict: Dictionary): HTM
   topRow.className = "flex items-center justify-between gap-2 pr-6";
 
   const statusTag = document.createElement("span");
-  statusTag.className = "font-mono text-[10px] font-semibold uppercase tracking-wide";
+  statusTag.className = "font-mono text-xs font-semibold uppercase tracking-wider";
   statusTag.style.color = URGENCY_HEX[listing.visual_urgency];
   statusTag.textContent = dict.rescue.popupUrgency[listing.visual_urgency];
   topRow.appendChild(statusTag);
 
   if (listing.distance_km !== null) {
     const distTag = document.createElement("span");
-    distTag.className = "font-mono text-[10px] text-[#4B5563]";
+    distTag.className = "font-mono text-xs text-ink-secondary";
     distTag.textContent = formatDistanceKm(listing.distance_km);
     topRow.appendChild(distTag);
   }
   wrapper.appendChild(topRow);
 
   const titleEl = document.createElement("p");
-  titleEl.className = "text-xs font-semibold leading-snug text-[#111827]";
+  titleEl.className = "text-xs font-semibold leading-snug text-ink-primary";
   titleEl.textContent = listing.title;
   wrapper.appendChild(titleEl);
 
   const orgEl = document.createElement("p");
-  orgEl.className = "text-[11px] text-[#4B5563]";
+  orgEl.className = "text-xs text-ink-secondary";
   orgEl.textContent = listing.donor?.organization_name ?? listing.pickup_address;
   wrapper.appendChild(orgEl);
 
   const metricsEl = document.createElement("p");
-  metricsEl.className = "font-mono text-[11px] font-medium text-[#0F5132]";
+  metricsEl.className = "font-mono text-xs font-medium text-brand";
   metricsEl.textContent = `${listing.quantity_portions} ${dict.common.portionsUnit} (${listing.weight_kg.toFixed(1)} kg)`;
   wrapper.appendChild(metricsEl);
 
@@ -497,8 +497,8 @@ function CorridorPinFallback({
               color: isSelected ? "#FFFFFF" : "#111827",
             }}
             className={cn(
-              "absolute flex min-h-[34px] -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold shadow-sm transition-transform",
-              isSelected ? "z-20 scale-110" : "z-10 hover:scale-105",
+              "absolute flex min-h-[36px] -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-xs font-semibold shadow-sm transition-colors",
+              isSelected ? "z-20 ring-2 ring-brand/40" : "z-10 hover:ring-2 hover:ring-border",
             )}
           >
             <span
@@ -511,7 +511,7 @@ function CorridorPinFallback({
         );
       })}
 
-      <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-[10px] text-ink-secondary">
+      <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-xs text-ink-secondary shadow-sm">
         <MapPin className="h-3 w-3 text-brand" strokeWidth={1.75} aria-hidden="true" />
         <span>Jabodetabek · Bandung</span>
       </div>
@@ -1044,13 +1044,13 @@ function RescueMapInner({
     >
       {/* Docked Map Toolbar (Full Mode Only) */}
       {!isPreview ? (
-        <div className="shrink-0 space-y-2 border-b border-border bg-surface p-2.5">
-          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="shrink-0 space-y-2 border-b border-border bg-surface p-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleNearMe}
               disabled={isLocating}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand bg-brand px-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand bg-brand px-2.5 text-xs font-semibold text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-60"
             >
               {isLocating ? (
                 <Loader2
@@ -1081,9 +1081,9 @@ function RescueMapInner({
                     );
                   }}
                   className={cn(
-                    "min-h-[36px] shrink-0 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors",
+                    "min-h-[40px] shrink-0 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors",
                     isActive
-                      ? "border-brand bg-brand-mint text-brand font-semibold"
+                      ? "border-brand bg-brand-mint font-semibold text-brand"
                       : "border-border bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                   )}
                 >
@@ -1099,7 +1099,7 @@ function RescueMapInner({
               role="group"
               aria-label={dict.rescue.radiusGroupAria}
             >
-              <span className="px-1 font-mono text-[10px] font-semibold uppercase text-ink-secondary">
+              <span className="px-1 font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                 {dict.rescue.radiusLabel}
               </span>
               {RADIUS_OPTIONS_KM.map((option) => (
@@ -1109,9 +1109,9 @@ function RescueMapInner({
                   aria-pressed={radiusKm === option}
                   onClick={() => onRadiusChange?.(option)}
                   className={cn(
-                    "min-h-[32px] whitespace-nowrap rounded-md px-2 font-mono text-xs font-semibold transition-colors",
+                    "min-h-[36px] whitespace-nowrap rounded-md px-2.5 font-mono text-xs font-semibold transition-colors",
                     radiusKm === option
-                      ? "bg-brand text-white"
+                      ? "bg-brand text-brand-foreground"
                       : "border border-border bg-subtle/60 text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                   )}
                 >
@@ -1120,7 +1120,7 @@ function RescueMapInner({
               ))}
             </div>
 
-            <div className="hidden items-center gap-2.5 font-mono text-[10px] text-ink-secondary sm:flex">
+            <div className="hidden items-center gap-2.5 font-mono text-xs text-ink-secondary sm:flex">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-status-critical" aria-hidden="true" />
                 &lt;2h
@@ -1161,7 +1161,7 @@ function RescueMapInner({
         )}
 
         {isPreview ? (
-          <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 hidden items-center gap-2.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-[10px] text-ink-secondary sm:flex">
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 hidden items-center gap-2.5 rounded-md border border-border bg-surface/95 px-2.5 py-1 font-mono text-xs text-ink-secondary shadow-sm sm:flex">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-status-critical" aria-hidden="true" />
               &lt;2h
@@ -1180,7 +1180,7 @@ function RescueMapInner({
         {!isPreview && routeOverlay ? (
           <div
             data-testid="rescue-map-eta-pill"
-            className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/30 bg-surface/95 px-2.5 py-1.5 font-mono text-[11px] text-ink-primary tabular-nums"
+            className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/35 bg-surface/95 px-3 py-1.5 font-mono text-xs text-ink-primary shadow-sm tabular-nums"
           >
             <span className="inline-flex items-center gap-1 font-semibold text-brand">
               <Route className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -1191,7 +1191,7 @@ function RescueMapInner({
               <Clock className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
               {dict.routing.etaLabel} {routeOverlay.durationMinutes} {dict.routing.minutesUnit}
             </span>
-            <span className="hidden text-[10px] text-ink-secondary sm:inline">
+            <span className="hidden text-xs text-ink-secondary sm:inline">
               •{" "}
               {routeOverlay.source === "osrm"
                 ? dict.routing.sourceOsrm

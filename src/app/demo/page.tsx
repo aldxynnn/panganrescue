@@ -15,7 +15,7 @@ export default function Phase2DemoPage() {
   const nowIso = new Date().toISOString();
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-svh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/demo" isAuthenticated={false} />
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 sm:px-6">
         <Phase2DemoSandbox initialNowIso={nowIso} />

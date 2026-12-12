@@ -138,48 +138,38 @@ export function DashboardOverviewView({
       {/* Recipient / Courier Urgent Surplus Realtime Alert Toggle */}
       {showUrgentAlerts ? <UrgentSurplusAlertControl rescueHref="/dashboard/rescue" /> : null}
 
-      {/* Telemetry Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="min-w-0">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-ink-secondary">
-              {dict.dashboard.kpiActiveListings}
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
-              {totalActiveCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-ink-secondary">
-              {dict.dashboard.kpiCompletedRescues}
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
-              {impact.rescueCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-ink-secondary">
-              {dict.dashboard.kpiSurplusRescued}
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
-              {impact.totalWeightKg.toFixed(1)} kg
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-ink-secondary">
-              {dict.dashboard.kpiCo2Prevented}
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-bold text-brand tabular-nums">
-              {impact.totalCo2SavedKg.toFixed(1)} kg
-            </p>
-          </CardContent>
-        </Card>
+      {/* Architectural Hairline Telemetry Strip */}
+      <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="min-w-0 p-4">
+          <p className="text-xs font-medium text-ink-secondary">
+            {dict.dashboard.kpiActiveListings}
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
+            {totalActiveCount}
+          </p>
+        </div>
+        <div className="min-w-0 border-l border-border p-4 lg:border-l-0">
+          <p className="text-xs font-medium text-ink-secondary">
+            {dict.dashboard.kpiCompletedRescues}
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
+            {impact.rescueCount}
+          </p>
+        </div>
+        <div className="min-w-0 p-4">
+          <p className="text-xs font-medium text-ink-secondary">
+            {dict.dashboard.kpiSurplusRescued}
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-ink-primary tabular-nums">
+            {impact.totalWeightKg.toFixed(1)} kg
+          </p>
+        </div>
+        <div className="min-w-0 border-l border-border p-4 lg:border-l-0">
+          <p className="text-xs font-medium text-ink-secondary">{dict.dashboard.kpiCo2Prevented}</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-brand tabular-nums">
+            {impact.totalCo2SavedKg.toFixed(1)} kg
+          </p>
+        </div>
       </div>
 
       {/* Active Rescue Queue */}
@@ -215,7 +205,7 @@ export function DashboardOverviewView({
                       <p className="break-words text-sm font-semibold text-ink-primary">
                         {item.title}
                       </p>
-                      <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-secondary">
+                      <span className="rounded-sm border border-border bg-subtle px-1.5 py-0.5 font-mono text-xs uppercase tracking-wider text-ink-secondary">
                         {dict.common.storageShort[item.storage_type]}
                       </span>
                     </div>

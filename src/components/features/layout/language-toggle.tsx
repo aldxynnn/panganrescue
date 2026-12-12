@@ -22,8 +22,10 @@ export function LanguageToggle({ className }: { className?: string }) {
         aria-pressed={locale === "id"}
         onClick={() => setLocale("id")}
         className={cn(
-          "inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded px-2 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-          locale === "id" ? "bg-brand text-white" : "text-ink-secondary hover:text-ink-primary",
+          "inline-flex min-h-[38px] min-w-[34px] items-center justify-center rounded-sm px-2 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+          locale === "id"
+            ? "bg-brand text-brand-foreground"
+            : "text-ink-secondary hover:text-ink-primary",
         )}
       >
         ID
@@ -34,8 +36,10 @@ export function LanguageToggle({ className }: { className?: string }) {
         aria-pressed={locale === "en"}
         onClick={() => setLocale("en")}
         className={cn(
-          "inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded px-2 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-          locale === "en" ? "bg-brand text-white" : "text-ink-secondary hover:text-ink-primary",
+          "inline-flex min-h-[38px] min-w-[34px] items-center justify-center rounded-sm px-2 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+          locale === "en"
+            ? "bg-brand text-brand-foreground"
+            : "text-ink-secondary hover:text-ink-primary",
         )}
       >
         EN

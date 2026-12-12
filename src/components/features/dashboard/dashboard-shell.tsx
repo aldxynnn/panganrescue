@@ -16,6 +16,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { PanganRescueLogo, PanganRescueMark } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
+import { ThemeToggle } from "@/components/features/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/i18n-provider";
@@ -201,7 +202,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-primary lg:flex">
+    <div className="min-h-svh w-full max-w-full overflow-x-clip bg-canvas text-ink-primary lg:flex">
       {/* Desktop Slim Sidebar (240px) */}
       <aside className="hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
@@ -218,10 +219,13 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               dict.nav.coordinatorFallback}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Badge variant="brand" className="font-mono uppercase">
+            <Badge variant="brand" className="font-mono uppercase tracking-wider">
               {dict.common.roles[role]}
             </Badge>
-            <Badge variant={profile?.verified ? "ok" : "urgent"} className="font-mono text-[10px]">
+            <Badge
+              variant={profile?.verified ? "ok" : "urgent"}
+              className="font-mono uppercase tracking-wider"
+            >
               {profile?.verified ? dict.common.verified : dict.common.pending}
             </Badge>
           </div>
@@ -238,7 +242,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
                 className={cn(
                   "flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
                   active
-                    ? "bg-brand text-white"
+                    ? "bg-brand text-brand-foreground"
                     : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                 )}
               >
@@ -280,6 +284,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
             <span className="truncate">{dict.nav.consoleBanner}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
             <LanguageToggle />
             <span className="hidden max-w-[180px] truncate font-mono text-xs text-ink-secondary md:inline-block">
               {email ?? "authenticated"}
@@ -318,7 +323,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               key={item.href}
               href={item.href}
               className={cn(
-                "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 px-1.5 text-[11px] font-medium",
+                "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 px-1.5 text-xs font-medium",
                 active ? "text-brand" : "text-ink-secondary",
               )}
             >

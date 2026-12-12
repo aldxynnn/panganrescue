@@ -117,10 +117,10 @@ export const idDictionary: Dictionary = {
     expired: "KEDALUWARSA",
   },
   landing: {
-    heroBadge: "Jaringan Penyelamatan Pangan Civic-Tech Terverifikasi",
+    heroBadge: "Jaringan Penyaluran Surplus Pangan · Jabodetabek & Bandung",
     heroTitle: "Salurkan surplus pangan layak sebelum batas waktu habis.",
     heroLead:
-      "Penyaluran berbasis radius PostGIS secara waktu nyata yang menghubungkan dapur komersial di Jakarta, Tangerang, dan Bandung dengan tim relawan jalanan, panti asuhan, bank pangan, dan kurir relawan.",
+      "Hubungkan surplus makanan dari dapur hotel, toko roti, dan pasar segar di Jakarta, Tangerang, dan Bandung langsung ke relawan jalanan, panti asuhan, dan bank pangan terdekat sebelum batas konsumsi berakhir.",
     openLiveMap: "Buka Peta Penyelamatan",
     liveImpactLedger: "Lihat Laporan Dampak",
     kpiPortions: "Porsi Tersalurkan",
@@ -129,44 +129,44 @@ export const idDictionary: Dictionary = {
     kpiRescues: "Penyelamatan Selesai",
     urgentActiveSuffix: "mendesak aktif",
     previewAria: "Pratinjau peta penyaluran pangan langsung",
-    corridorEyebrowPrefix: "Penyaluran Koridor PostGIS",
-    corridorLiveDb: "Basis Data Langsung",
+    corridorEyebrowPrefix: "Peta Koridor Aktif",
+    corridorLiveDb: "Data Langsung",
     corridorSeeded: "Koridor Simulasi",
     corridorTitle: "Jaringan Penyelamatan Jabodetabek & Bandung",
     cityFilterAria: "Filter kota koridor",
     allCorridors: "Semua Koridor",
     selectListingAriaPrefix: "Pilih",
-    queueEyebrow: "Antrean Batas Aman Pangan",
-    queueTitle: "Daftar Jendela Aman Langsung",
+    queueEyebrow: "Antrean Pengambilan Aktif",
+    queueTitle: "Surplus Siap Dijemput Sekarang",
     activeBadgeSuffix: "AKTIF",
     workflowAria: "Alur kerja operasional",
     stepPrefix: "TAHAP",
     steps: [
       {
         step: "01",
-        title: "Posting Surplus",
+        title: "Unggah Surplus Dapur",
         detail:
-          "Hotel, toko roti, dan supermarket terverifikasi mempublikasikan jumlah porsi, tingkat penyimpanan, pin GPS, dan batas waktu aman.",
+          "Hotel, toko roti, dan supermarket terverifikasi mencantumkan jumlah porsi, jenis penyimpanan, titik jemput, dan batas waktu konsumsi.",
       },
       {
         step: "02",
-        title: "Klaim Atomik",
+        title: "Klaim Tanpa Bentrok",
         detail:
-          "Tim relawan jalanan, panti asuhan, dan bank pangan mengklaim melalui penguncian baris PostgreSQL agar tidak terjadi klaim ganda.",
+          "Tim relawan jalanan, panti asuhan, dan bank pangan mengunci porsi secara langsung agar satu paket surplus tidak pernah diklaim dua tim sekaligus.",
       },
       {
         step: "03",
-        title: "Serah Terima QR & Keamanan",
+        title: "Periksa Kelayakan & Serah Terima QR",
         detail:
-          "Kurir relawan memeriksa 3 poin Daftar Periksa Keamanan Pangan dan memverifikasi pengambilan/pengantaran dengan kode QR.",
+          "Kurir relawan memeriksa 3 poin kelayakan pangan di lokasi, lalu memindai kode QR saat penjemputan hingga pengantaran selesai.",
       },
     ],
   },
   rescue: {
-    eyebrow: "Penyaluran Radius PostGIS",
+    eyebrow: "Penyaluran Berbasis Radius",
     title: "Peta Penyelamatan Surplus Langsung",
     subtitleTemplate:
-      "Menampilkan surplus terverifikasi dalam radius {radius} km dari {center}. Jendela mendesak (<=2 jam) diprioritaskan lebih dulu.",
+      "Menampilkan surplus terverifikasi dalam radius {radius} km dari {center}. Paket mendesak (<=2 jam) diprioritaskan di urutan atas.",
     realtimeLive: "Realtime Langsung",
     demoData: "Data Koridor Demo",
     pollingSync: "Sinkronisasi Berkala",
@@ -228,10 +228,10 @@ export const idDictionary: Dictionary = {
     },
   },
   impact: {
-    eyebrow: "Buku Besar Transparansi Publik",
+    eyebrow: "Laporan Transparansi Publik",
     title: "Dampak Penyelamatan Pangan Terverifikasi",
     subtitle:
-      "Setiap pengantaran selesai mencatat rekam dampak permanen dengan perhitungan CO₂e sesuai kategori pangan. Data kontak pribadi disamarkan dari laporan publik.",
+      "Setiap pengantaran selesai tercatat permanen beserta estimasi emisi CO₂e yang dihindari. Data kontak dan alamat pribadi selalu disamarkan dari laporan publik.",
     realtimeBadge: "Telemetri Realtime",
     demoBadge: "Baseline Koridor Demo",
     verifiedBadge: "Agregat Terverifikasi",
@@ -907,7 +907,7 @@ export const idDictionary: Dictionary = {
   },
   footer: {
     mission:
-      "Jaringan penyelamatan surplus pangan civic-tech berbasis PostGIS yang menghubungkan dapur komersial, relawan jalanan, panti asuhan, dan bank pangan di koridor Jabodetabek & Bandung.",
+      "Jaringan penyelamatan surplus pangan yang menghubungkan dapur hotel, toko roti, dan pasar segar dengan relawan jalanan, panti asuhan, serta bank pangan di Jabodetabek & Bandung.",
     quickNavTitle: "Navigasi Cepat",
     quickNavAria: "Navigasi cepat footer",
     home: "Beranda",

@@ -268,7 +268,7 @@ export function QrScannerInput({ id, value, onChange, disabled = false }: QrScan
 
           <div className="mt-3 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge variant="brand" className="font-mono text-[10px]">
+              <Badge variant="brand" className="font-mono text-xs">
                 {scannerEngine === "native" ? dict.qr.engineNative : dict.qr.engineJsQr}
               </Badge>
               {cameraState === "unavailable" ? (

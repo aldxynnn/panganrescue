@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n/i18n-provider";
 const GITHUB_REPO_URL = "https://github.com/aldxynnn/panganrescue";
 
 export function PublicFooter() {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
 
   return (
     <footer
@@ -22,10 +22,10 @@ export function PublicFooter() {
             <Link href="/" className="inline-flex">
               <PanganRescueLogo size="sm" showTag tagLabel={dict.common.corridorTag} />
             </Link>
-            <p className="max-w-sm text-xs leading-relaxed text-ink-secondary">
+            <p className="max-w-sm text-sm leading-relaxed text-ink-secondary">
               {dict.footer.mission}
             </p>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 py-1 font-mono text-[11px] font-medium text-ink-primary">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 py-1 font-mono text-xs font-medium text-ink-primary">
               <ShieldCheck
                 className="h-3.5 w-3.5 text-brand"
                 strokeWidth={1.75}
@@ -114,7 +114,7 @@ export function PublicFooter() {
               </li>
               <li>
                 <a
-                  href={`${GITHUB_REPO_URL}/blob/main/DESIGN_SYSTEM.md`}
+                  href={`${GITHUB_REPO_URL}/blob/main/DESIGN.md`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition-colors hover:text-brand hover:underline"
@@ -165,7 +165,11 @@ export function PublicFooter() {
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6 text-xs text-ink-secondary">
           <p>{dict.footer.copyright}</p>
-          <p className="font-mono text-[11px]">PostGIS · Supabase RLS · WCAG 2.1 AA</p>
+          <p className="font-mono text-xs">
+            {locale === "id"
+              ? "Akses Terbuka · Laporan Publik Tanpa Data Pribadi"
+              : "Open Access · Zero-PII Public Reporting"}
+          </p>
         </div>
       </div>
     </footer>

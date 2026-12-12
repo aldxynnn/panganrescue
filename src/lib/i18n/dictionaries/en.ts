@@ -117,10 +117,10 @@ export const enDictionary: Dictionary = {
     expired: "EXPIRED",
   },
   landing: {
-    heroBadge: "Verified Civic-Tech Food Rescue Dispatch",
+    heroBadge: "Live Food Rescue Network · Jabodetabek & Bandung",
     heroTitle: "Redistribute safe surplus food before the clock hits zero.",
     heroLead:
-      "Real-time PostGIS radius dispatch connecting commercial kitchens in Jakarta, Tangerang, and Bandung with street-outreach teams, orphanages, food banks, and volunteer couriers.",
+      "Connect surplus food from hotels, bakeries, and fresh markets in Jakarta, Tangerang, and Bandung directly to nearby outreach teams, orphanages, and food banks before pickup windows close.",
     openLiveMap: "Open Live Rescue Map",
     liveImpactLedger: "Live Impact Ledger",
     kpiPortions: "Portions Delivered",
@@ -129,44 +129,44 @@ export const enDictionary: Dictionary = {
     kpiRescues: "Completed Rescues",
     urgentActiveSuffix: "urgent active",
     previewAria: "Interactive rescue dispatch preview",
-    corridorEyebrowPrefix: "PostGIS Corridor Dispatch",
-    corridorLiveDb: "Live Database",
+    corridorEyebrowPrefix: "Active Corridor Map",
+    corridorLiveDb: "Live Feed",
     corridorSeeded: "Seeded Corridor",
     corridorTitle: "Jabodetabek & Bandung Rescue Grid",
     cityFilterAria: "Filter corridor city",
     allCorridors: "All Corridors",
     selectListingAriaPrefix: "Select",
-    queueEyebrow: "Expiry State Machine Feed",
-    queueTitle: "Live Safe-Window Queue",
+    queueEyebrow: "Active Pickup Queue",
+    queueTitle: "Ready for Pickup Now",
     activeBadgeSuffix: "ACTIVE",
     workflowAria: "Operational workflow",
     stepPrefix: "STEP",
     steps: [
       {
         step: "01",
-        title: "Post Surplus",
+        title: "Post Kitchen Surplus",
         detail:
-          "Verified hotels, bakeries, and supermarkets publish portions, storage tier, GPS pin, and hard safe-until cutoff.",
+          "Verified hotels, bakeries, and fresh markets publish portions, storage type, pickup pin, and hard consumption cutoff.",
       },
       {
         step: "02",
-        title: "Atomic Claim",
+        title: "Conflict-Free Claim",
         detail:
-          "Street-outreach teams, orphanages, and food banks claim via PostgreSQL row locks so two teams never double-claim.",
+          "Outreach teams, orphanages, and food banks lock available portions immediately so two teams never claim the same batch.",
       },
       {
         step: "03",
-        title: "QR & Safety Handover",
+        title: "Safety Check & QR Handover",
         detail:
-          "Volunteer couriers pass the 3-point Food Safety Checklist and verify pickup/dropoff with QR handover codes.",
+          "Volunteer couriers pass the 3-point Food Safety Checklist on site and scan QR codes to confirm pickup and dropoff.",
       },
     ],
   },
   rescue: {
-    eyebrow: "PostGIS Radius Dispatch",
+    eyebrow: "Radius-Based Rescue Dispatch",
     title: "Live Surplus Rescue Map",
     subtitleTemplate:
-      "Showing verified surplus within {radius} km of {center}. Urgent windows (<=2h) are prioritized first.",
+      "Showing verified surplus within {radius} km of {center}. Urgent batches (<=2h) are prioritized first.",
     realtimeLive: "Realtime Live",
     demoData: "Demo Corridor Data",
     pollingSync: "Polling Sync",
@@ -228,10 +228,10 @@ export const enDictionary: Dictionary = {
     },
   },
   impact: {
-    eyebrow: "Public Transparency Ledger",
+    eyebrow: "Public Impact Transparency",
     title: "Verified Food Rescue Impact",
     subtitle:
-      "Every delivered rescue writes an immutable impact ledger record with category-adjusted CO₂e calculations. Personal contact details are stripped from public reporting.",
+      "Every completed delivery is logged permanently with category-adjusted CO₂e avoidance. Personal contact details and street addresses are stripped from public reports.",
     realtimeBadge: "Realtime Telemetry",
     demoBadge: "Demo Corridor Baseline",
     verifiedBadge: "Verified Aggregates",
@@ -906,7 +906,7 @@ export const enDictionary: Dictionary = {
   },
   footer: {
     mission:
-      "PostGIS-powered civic-tech food surplus rescue network connecting commercial kitchens, street-outreach teams, orphanages, and food banks across Jabodetabek & Bandung.",
+      "Food surplus rescue network connecting hotels, bakeries, and fresh markets with street-outreach teams, orphanages, and food banks across Jabodetabek & Bandung.",
     quickNavTitle: "Quick Navigation",
     quickNavAria: "Footer quick navigation",
     home: "Home",

@@ -20,8 +20,9 @@ import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
+import { ThemeToggle } from "@/components/features/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/i18n-provider";
@@ -107,8 +108,8 @@ function LoginFormContent() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full min-w-0 max-w-md space-y-5">
+    <div className="min-h-svh w-full max-w-full overflow-x-clip bg-canvas px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full min-w-0 max-w-md space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/"
@@ -117,7 +118,8 @@ function LoginFormContent() {
             <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{dict.auth.backToFeed}</span>
           </Link>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
             <LanguageToggle />
             <Link href="/" className="hidden sm:inline-flex">
               <PanganRescueLogo size="sm" />
@@ -150,11 +152,12 @@ function LoginFormContent() {
 
         <Card className="min-w-0">
           <CardHeader>
-            <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/20 bg-brand-mint px-2.5 py-0.5 text-xs font-semibold text-brand">
-              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
               {dict.auth.loginBadge}
-            </div>
-            <CardTitle className="text-xl">{dict.auth.loginTitle}</CardTitle>
+            </p>
+            <h1 className="mt-1 font-display text-2xl font-semibold leading-tight tracking-tight text-ink-primary">
+              {dict.auth.loginTitle}
+            </h1>
             <CardDescription>{dict.auth.loginSubtitle}</CardDescription>
           </CardHeader>
 
@@ -232,8 +235,11 @@ function LoginFormContent() {
           </CardContent>
         </Card>
 
-        {/* Compact Collapsible Quick Demo Account Panel */}
-        <Card className="min-w-0 bg-surface">
+        {/* Flat Collapsible Quick Demo Account Band (No Nested Card Soup) */}
+        <section
+          aria-label={dict.auth.demoPanelTitle}
+          className="min-w-0 overflow-hidden rounded-lg border border-border bg-subtle/50"
+        >
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
               <UserCheck
@@ -249,7 +255,7 @@ function LoginFormContent() {
               type="button"
               aria-expanded={demoPanelOpen}
               onClick={() => setDemoPanelOpen((prev) => !prev)}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-md border border-border bg-subtle px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink-primary"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink-primary"
             >
               <span>{demoPanelOpen ? dict.auth.demoPanelHide : dict.auth.demoPanelShow}</span>
               {demoPanelOpen ? (
@@ -261,7 +267,7 @@ function LoginFormContent() {
           </div>
 
           {demoPanelOpen ? (
-            <CardContent className="space-y-3 border-t border-border p-4">
+            <div className="space-y-3 border-t border-border p-4">
               <p className="text-xs leading-relaxed text-ink-secondary">
                 {dict.auth.demoPanelSubtitle}
               </p>
@@ -279,10 +285,10 @@ function LoginFormContent() {
                       data-testid={`demo-account-${account.role}`}
                       onClick={() => applyDemoAccount(account.role, account.email)}
                       className={cn(
-                        "flex min-h-[52px] min-w-0 items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                        "flex min-h-[56px] min-w-0 items-start gap-2.5 rounded-md border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                         active
-                          ? "border-brand bg-brand-mint/60"
-                          : "border-border bg-canvas/60 hover:border-brand/50 hover:bg-subtle",
+                          ? "border-brand bg-brand-mint/70"
+                          : "border-border bg-surface hover:border-brand/50 hover:bg-subtle",
                       )}
                     >
                       <Icon
@@ -294,10 +300,10 @@ function LoginFormContent() {
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-semibold text-ink-primary">
+                        <span className="block text-xs font-semibold text-ink-primary">
                           {meta.title}
                         </span>
-                        <span className="block truncate text-[11px] text-ink-secondary">
+                        <span className="mt-0.5 block text-xs leading-snug text-ink-secondary">
                           {meta.subtitle}
                         </span>
                       </span>
@@ -315,10 +321,10 @@ function LoginFormContent() {
                   <span>{dict.auth.demoPrefilledNotice}</span>
                 </div>
               ) : null}
-            </CardContent>
+            </div>
           ) : null}
-        </Card>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }
@@ -326,7 +332,7 @@ function LoginFormContent() {
 function LoginFallback() {
   const { dict } = useI18n();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-ink-secondary">
+    <div className="flex min-h-svh items-center justify-center bg-canvas text-sm text-ink-secondary">
       {dict.auth.loadingLogin}
     </div>
   );

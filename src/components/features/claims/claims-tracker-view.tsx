@@ -280,7 +280,7 @@ export function ClaimsTrackerView({
                         </h2>
                         <Badge
                           variant={getClaimBadgeVariant(claim.status)}
-                          className="font-mono uppercase"
+                          className="font-mono uppercase tracking-wider"
                         >
                           {dict.common.claimStatuses[claim.status]}
                         </Badge>
@@ -353,7 +353,7 @@ export function ClaimsTrackerView({
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant={claim.pod_geofence_verified ? "ok" : "urgent"}
-                        className="font-mono text-[11px]"
+                        className="font-mono text-xs"
                       >
                         {claim.pod_geofence_verified ? (
                           <ShieldCheck

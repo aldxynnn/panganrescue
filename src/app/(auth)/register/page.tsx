@@ -141,7 +141,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas px-4 py-8 sm:px-6 sm:py-10">
+    <div className="min-h-svh w-full max-w-full overflow-x-clip bg-canvas px-4 py-8 sm:px-6 sm:py-10">
       <div className="mx-auto w-full min-w-0 max-w-xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
@@ -401,7 +401,7 @@ export default function RegisterPage() {
                     <input
                       id="acceptTerms"
                       type="checkbox"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-[#0F5132] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded-sm border-border accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                       {...register("acceptTerms")}
                     />
                     <span>

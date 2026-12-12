@@ -191,7 +191,7 @@ function SafetyToggleRow({
     >
       <span
         className={cn(
-          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
           checked ? "border-brand bg-brand text-white" : "border-border bg-surface",
         )}
       >
@@ -574,7 +574,7 @@ export function CourierDeliveriesView({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="brand" className="font-mono uppercase">
+                          <Badge variant="brand" className="font-mono uppercase tracking-wider">
                             {dict.common.claimStatuses[claim.status]}
                           </Badge>
                           <span className="font-mono text-xs text-ink-secondary">
@@ -646,7 +646,7 @@ export function CourierDeliveriesView({
                     {/* Route Summary */}
                     <div className="grid gap-3 rounded-lg border border-border bg-subtle p-3.5 sm:grid-cols-2">
                       <div className="min-w-0 space-y-1">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
+                        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                           {dict.deliveries.pickupFromDonor}
                         </p>
                         <p className="text-sm font-semibold text-ink-primary">
@@ -660,7 +660,7 @@ export function CourierDeliveriesView({
                         </p>
                       </div>
                       <div className="min-w-0 space-y-1">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
+                        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                           {dict.deliveries.deliverToRecipient}
                         </p>
                         <p className="text-sm font-semibold text-ink-primary">
@@ -695,7 +695,7 @@ export function CourierDeliveriesView({
                               <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={1.75} />
                               {dict.deliveries.safetyChecklistTitle}
                             </p>
-                            <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-ink-secondary">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-wider text-ink-secondary">
                               <Thermometer className="h-3.5 w-3.5" strokeWidth={1.75} />
                               {dict.common.storageShort[storageType]}
                             </span>
@@ -858,7 +858,7 @@ export function CourierDeliveriesView({
                                     ? "urgent"
                                     : "default"
                               }
-                              className="shrink-0 font-mono text-[11px]"
+                              className="shrink-0 font-mono text-xs"
                             >
                               {podEval.status === "verified"
                                 ? dict.pod.badgeVerified
@@ -892,7 +892,7 @@ export function CourierDeliveriesView({
 
                           {podDraft.photoUrl || podDraft.localPreviewUrl ? (
                             <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface p-2.5">
-                              <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded border border-border bg-subtle">
+                              <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-sm border border-border bg-subtle">
                                 <Image
                                   src={podDraft.photoUrl || podDraft.localPreviewUrl || ""}
                                   alt={dict.pod.photoUploaded}
@@ -1010,7 +1010,7 @@ export function CourierDeliveriesView({
                           {podDraft.manualCoordsOpen ? (
                             <div className="grid gap-2 pt-1 sm:grid-cols-2">
                               <div className="space-y-1">
-                                <Label htmlFor={`pod-lat-${claim.id}`} className="text-[11px]">
+                                <Label htmlFor={`pod-lat-${claim.id}`} className="text-xs">
                                   {dict.donor.latitudeLabel}
                                 </Label>
                                 <Input
@@ -1031,7 +1031,7 @@ export function CourierDeliveriesView({
                                 />
                               </div>
                               <div className="space-y-1">
-                                <Label htmlFor={`pod-lng-${claim.id}`} className="text-[11px]">
+                                <Label htmlFor={`pod-lng-${claim.id}`} className="text-xs">
                                   {dict.donor.longitudeLabel}
                                 </Label>
                                 <Input
@@ -1258,7 +1258,7 @@ export function CourierDeliveriesView({
                       {hasPodDistance ? (
                         <Badge
                           variant={claim.pod_geofence_verified ? "ok" : "urgent"}
-                          className="text-[10px]"
+                          className="text-xs"
                         >
                           {claim.pod_geofence_verified
                             ? dict.pod.badgeVerified
@@ -1266,7 +1266,7 @@ export function CourierDeliveriesView({
                           ({formatPodDistance(claim.pod_distance_m)})
                         </Badge>
                       ) : null}
-                      <Badge variant="ok" className="uppercase">
+                      <Badge variant="ok" className="uppercase tracking-wider">
                         {dict.common.claimStatuses.delivered}
                       </Badge>
                     </div>

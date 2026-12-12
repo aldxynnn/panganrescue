@@ -32,7 +32,7 @@ export default async function PrivacyPage() {
   const isAuthenticated = await hasSignedInSession();
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-svh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/privacy" isAuthenticated={isAuthenticated} />
       <PrivacyContent />
       <PublicFooter />

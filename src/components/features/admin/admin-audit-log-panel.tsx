@@ -150,7 +150,7 @@ export function AdminAuditLogPanel() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="brand" className="font-mono text-[11px] tabular-nums">
+          <Badge variant="brand" className="font-mono text-xs tabular-nums">
             {dict.admin.audit.totalEntries}: {pagination.total}
           </Badge>
           <Button
@@ -301,12 +301,12 @@ export function AdminAuditLogPanel() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge
                               variant={getActionBadgeVariant(row.action)}
-                              className="font-mono text-[10px]"
+                              className="font-mono text-xs"
                             >
                               {resolveActionLabel(row.action)}
                             </Badge>
                             {isPodVerified ? (
-                              <span className="inline-flex items-center gap-1 rounded bg-brand-mint px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand">
+                              <span className="inline-flex items-center gap-1 rounded-sm bg-brand-mint px-1.5 py-0.5 font-mono text-xs font-semibold text-brand">
                                 <ShieldCheck
                                   className="h-3 w-3"
                                   strokeWidth={1.75}
@@ -318,7 +318,7 @@ export function AdminAuditLogPanel() {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          <span className="rounded border border-border bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-primary">
+                          <span className="rounded-sm border border-border bg-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-primary">
                             {resolveActorRoleLabel(row.actor_role)}
                           </span>
                         </td>
@@ -326,7 +326,7 @@ export function AdminAuditLogPanel() {
                           <p className="text-xs font-medium text-ink-primary">
                             {resolveEntityLabel(row.entity_type)}
                           </p>
-                          <p className="font-mono text-[11px] text-ink-secondary tabular-nums">
+                          <p className="font-mono text-xs text-ink-secondary tabular-nums">
                             {entityRef ?? dict.admin.audit.noEntityRef}
                           </p>
                         </td>
@@ -336,13 +336,13 @@ export function AdminAuditLogPanel() {
                               summaryChips.map((chip) => (
                                 <span
                                   key={`${row.id}-${chip}`}
-                                  className="rounded border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-ink-secondary tabular-nums"
+                                  className="rounded-sm border border-border bg-canvas px-2 py-0.5 font-mono text-xs text-ink-secondary tabular-nums"
                                 >
                                   {chip}
                                 </span>
                               ))
                             ) : (
-                              <span className="font-mono text-[11px] text-ink-secondary">—</span>
+                              <span className="font-mono text-xs text-ink-secondary">—</span>
                             )}
                           </div>
                         </td>
@@ -366,11 +366,11 @@ export function AdminAuditLogPanel() {
                     <div className="flex items-start justify-between gap-2">
                       <Badge
                         variant={getActionBadgeVariant(row.action)}
-                        className="font-mono text-[10px]"
+                        className="font-mono text-xs"
                       >
                         {resolveActionLabel(row.action)}
                       </Badge>
-                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ink-secondary tabular-nums">
+                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-ink-secondary tabular-nums">
                         <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                         {formatAuditTimestamp(row.created_at, locale)}
                       </span>
@@ -385,10 +385,10 @@ export function AdminAuditLogPanel() {
                         />
                         {resolveEntityLabel(row.entity_type)}
                       </span>
-                      <span className="font-mono text-[11px] text-ink-secondary tabular-nums">
+                      <span className="font-mono text-xs text-ink-secondary tabular-nums">
                         {entityRef ?? dict.admin.audit.noEntityRef}
                       </span>
-                      <span className="rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-primary">
+                      <span className="rounded-sm border border-border bg-subtle px-1.5 py-0.5 font-mono text-xs text-ink-primary">
                         {resolveActorRoleLabel(row.actor_role)}
                       </span>
                     </div>
@@ -398,7 +398,7 @@ export function AdminAuditLogPanel() {
                         {summaryChips.map((chip) => (
                           <span
                             key={`${row.id}-m-${chip}`}
-                            className="rounded border border-border bg-canvas px-2 py-0.5 font-mono text-[10px] text-ink-secondary tabular-nums"
+                            className="rounded-sm border border-border bg-canvas px-2 py-0.5 font-mono text-xs text-ink-secondary tabular-nums"
                           >
                             {chip}
                           </span>

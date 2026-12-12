@@ -107,10 +107,10 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
             <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             {dict.engineering.eyebrow}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
+          <h1 className="font-display text-3xl font-semibold leading-[1.12] tracking-tight text-ink-primary sm:text-4xl">
             {dict.engineering.title}
           </h1>
-          <p className="text-sm leading-relaxed text-ink-secondary sm:text-[15px]">
+          <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
             {dict.engineering.subtitle}
           </p>
         </div>
@@ -119,7 +119,7 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
           <Badge
             data-testid="engineering-health-status"
             variant={health.status === "healthy" ? "ok" : "critical"}
-            className="font-mono text-[11px] uppercase"
+            className="font-mono uppercase tracking-wider"
           >
             {health.status === "healthy"
               ? dict.engineering.healthStatusHealthy
@@ -192,39 +192,41 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
             ) : null}
 
             {!simResult ? (
-              <div className="flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-border bg-subtle/60 p-5 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-4 border-l-2 border-brand bg-subtle/60 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-brand">
-                    <Lock className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
+                  <Lock
+                    className="mt-0.5 h-5 w-5 shrink-0 text-brand"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-ink-primary">
+                    <p className="font-mono text-sm font-semibold text-ink-primary">
                       SELECT ... FOR UPDATE + Partial Unique Index
                     </p>
-                    <p className="text-xs leading-relaxed text-ink-secondary">
+                    <p className="text-sm leading-relaxed text-ink-secondary">
                       {dict.engineering.simulatorIdleHint}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-ink-secondary">
+                <span className="shrink-0 rounded-sm border border-border bg-surface px-2.5 py-1 font-mono text-xs font-medium text-ink-secondary">
                   200 OK vs 409 Conflict
                 </span>
               </div>
             ) : (
               <div className="space-y-5">
                 {/* Run Telemetry Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-subtle px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="brand" className="font-mono text-[10px]">
+                    <Badge variant="brand" className="font-mono">
                       {simResult.executionMode === "postgres_for_update"
                         ? dict.engineering.simModePostgres
                         : dict.engineering.simModeMutex}
                     </Badge>
-                    <span className="font-mono text-[11px] text-ink-secondary tabular-nums">
+                    <span className="font-mono text-xs text-ink-secondary tabular-nums">
                       runId: {simResult.runId.slice(0, 8)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-ink-primary tabular-nums">
+                  <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-ink-primary tabular-nums">
                     <span>
                       {dict.engineering.simLockWaitLabel}:{" "}
                       <strong>{simResult.lockWaitMs.toFixed(1)} ms</strong>
@@ -271,7 +273,7 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
                           </div>
                           <Badge
                             variant={isWinner ? "ok" : "critical"}
-                            className="shrink-0 font-mono text-[11px] font-semibold"
+                            className="shrink-0 font-mono font-semibold"
                           >
                             {isWinner ? (
                               <CheckCircle2
@@ -316,7 +318,7 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
                               }}
                             />
                           </div>
-                          <div className="flex items-center justify-between font-mono text-[11px] text-ink-secondary tabular-nums">
+                          <div className="flex items-center justify-between font-mono text-xs text-ink-secondary tabular-nums">
                             <span>
                               {dict.engineering.simLockWaitLabel}:{" "}
                               <strong className="text-ink-primary">
@@ -336,10 +338,10 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
                   })}
                 </div>
 
-                {/* Invariants & SQL Isolation Strategy */}
+                {/* Invariants & SQL Isolation Strategy (Flat Hairline Band) */}
                 <div
                   data-testid="sim-invariants"
-                  className="grid gap-4 rounded-lg border border-border bg-subtle/50 p-4 lg:grid-cols-12"
+                  className="grid gap-5 border-t border-border pt-5 lg:grid-cols-12"
                 >
                   <div className="space-y-3 lg:col-span-5">
                     <div className="flex items-center justify-between gap-2">
@@ -348,32 +350,32 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
                       </h3>
                       <Badge
                         variant={simResult.invariants.passed ? "ok" : "critical"}
-                        className="font-mono text-[10px]"
+                        className="font-mono uppercase tracking-wider"
                       >
                         {simResult.invariants.passed
                           ? dict.engineering.simInvariantPassed
                           : dict.engineering.simInvariantFailed}
                       </Badge>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-md border border-border bg-surface p-2.5 text-center">
-                        <p className="text-[11px] text-ink-secondary">
+                    <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-subtle/50">
+                      <div className="p-3 text-center">
+                        <p className="text-xs text-ink-secondary">
                           {dict.engineering.simWinnersLabel}
                         </p>
                         <p className="mt-1 font-mono text-lg font-bold text-status-ok tabular-nums">
                           {simResult.invariants.winners}
                         </p>
                       </div>
-                      <div className="rounded-md border border-border bg-surface p-2.5 text-center">
-                        <p className="text-[11px] text-ink-secondary">
+                      <div className="p-3 text-center">
+                        <p className="text-xs text-ink-secondary">
                           {dict.engineering.simConflictsLabel}
                         </p>
                         <p className="mt-1 font-mono text-lg font-bold text-brand-terracotta tabular-nums">
                           {simResult.invariants.conflicts}
                         </p>
                       </div>
-                      <div className="rounded-md border border-border bg-surface p-2.5 text-center">
-                        <p className="text-[11px] text-ink-secondary">
+                      <div className="p-3 text-center">
+                        <p className="text-xs text-ink-secondary">
                           {dict.engineering.simDoubleClaimsLabel}
                         </p>
                         <p className="mt-1 font-mono text-lg font-bold text-ink-primary tabular-nums">
@@ -390,8 +392,8 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
                     <p className="text-xs font-medium text-brand">
                       {simResult.sqlIsolationStrategy}
                     </p>
-                    <div className="space-y-1.5 rounded-md border border-border bg-surface p-3 font-mono text-[11px] text-ink-primary">
-                      <p className="text-[10px] uppercase tracking-wider text-ink-secondary">
+                    <div className="space-y-1.5 rounded-md border border-border bg-subtle/60 p-3 font-mono text-xs text-ink-primary">
+                      <p className="text-xs uppercase tracking-wider text-ink-secondary">
                         {dict.engineering.simSqlLabel}
                       </p>
                       <p className="overflow-x-auto whitespace-pre-wrap break-words text-brand">
@@ -409,7 +411,7 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
         </Card>
       </section>
 
-      {/* 2. Live System Telemetry */}
+      {/* 2. Live System Telemetry (Continuous Hairline Ledger + Flat Capability Rail) */}
       <section
         data-testid="engineering-telemetry-section"
         aria-labelledby="live-telemetry-heading"
@@ -435,139 +437,121 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
             onRetry={() => void healthQuery.refetch()}
           />
         ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardContent className="space-y-2 p-4">
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
-                    <span>{dict.engineering.kpiDbStatus}</span>
-                    <Database
-                      className="h-4 w-4 text-brand"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <Badge variant={dbStatusVariant} className="font-mono text-[11px]">
-                    {dbStatusLabel}
-                  </Badge>
-                  <p className="font-mono text-[11px] text-ink-secondary">
-                    source: {health.database.source}
-                  </p>
-                </CardContent>
-              </Card>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="grid divide-y divide-border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="space-y-2 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span>{dict.engineering.kpiDbStatus}</span>
+                  <Database className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <Badge variant={dbStatusVariant} className="font-mono">
+                  {dbStatusLabel}
+                </Badge>
+                <p className="font-mono text-xs text-ink-secondary">
+                  source: {health.database.source}
+                </p>
+              </div>
 
-              <Card>
-                <CardContent className="space-y-2 p-4">
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
-                    <span>{dict.engineering.kpiPostgisLatency}</span>
-                    <Gauge className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <p
-                    data-testid="engineering-postgis-latency"
-                    className="font-mono text-2xl font-bold text-ink-primary tabular-nums"
-                  >
-                    {health.database.postgisLatencyMs !== null
-                      ? `${health.database.postgisLatencyMs.toFixed(1)} ms`
-                      : "—"}
-                  </p>
-                  <p className="font-mono text-[11px] text-ink-secondary">
-                    PostGIS ST_DWithin · SRID 4326
-                  </p>
-                </CardContent>
-              </Card>
+              <div className="space-y-2 p-4 sm:border-l sm:border-border sm:p-5 lg:border-l-0">
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span>{dict.engineering.kpiPostgisLatency}</span>
+                  <Gauge className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <p
+                  data-testid="engineering-postgis-latency"
+                  className="font-mono text-2xl font-bold text-ink-primary tabular-nums"
+                >
+                  {health.database.postgisLatencyMs !== null
+                    ? `${health.database.postgisLatencyMs.toFixed(1)} ms`
+                    : "—"}
+                </p>
+                <p className="font-mono text-xs text-ink-secondary">
+                  PostGIS ST_DWithin · SRID 4326
+                </p>
+              </div>
 
-              <Card>
-                <CardContent className="space-y-2 p-4">
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
-                    <span>{dict.engineering.kpiActiveListings}</span>
-                    <Activity
-                      className="h-4 w-4 text-brand"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p
-                    data-testid="engineering-active-listings"
-                    className="font-mono text-2xl font-bold text-ink-primary tabular-nums"
-                  >
-                    {health.database.activeListingsCount}
-                  </p>
-                  <p className="font-mono text-[11px] text-brand-terracotta tabular-nums">
-                    {health.database.activeUrgentCount} {dict.engineering.kpiUrgentSuffix}
-                  </p>
-                </CardContent>
-              </Card>
+              <div className="space-y-2 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span>{dict.engineering.kpiActiveListings}</span>
+                  <Activity className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <p
+                  data-testid="engineering-active-listings"
+                  className="font-mono text-2xl font-bold text-ink-primary tabular-nums"
+                >
+                  {health.database.activeListingsCount}
+                </p>
+                <p className="font-mono text-xs text-brand-terracotta tabular-nums">
+                  {health.database.activeUrgentCount} {dict.engineering.kpiUrgentSuffix}
+                </p>
+              </div>
 
-              <Card>
-                <CardContent className="space-y-2 p-4">
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
-                    <span>{dict.engineering.kpiVerifiedRescues}</span>
-                    <Clock className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <p className="font-mono text-2xl font-bold text-status-ok tabular-nums">
-                    {health.database.totalVerifiedRescues}
-                  </p>
-                  <p className="font-mono text-[11px] text-ink-secondary tabular-nums">
-                    v{health.version} · Zero-PII
-                  </p>
-                </CardContent>
-              </Card>
+              <div className="space-y-2 p-4 sm:border-l sm:border-border sm:p-5 lg:border-l-0">
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span>{dict.engineering.kpiVerifiedRescues}</span>
+                  <Clock className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <p className="font-mono text-2xl font-bold text-status-ok tabular-nums">
+                  {health.database.totalVerifiedRescues}
+                </p>
+                <p className="font-mono text-xs text-ink-secondary tabular-nums">
+                  v{health.version} · Zero-PII
+                </p>
+              </div>
             </div>
 
-            {/* Operational Capability Status Strip */}
-            <Card>
-              <CardContent className="space-y-3 p-4 sm:p-5">
-                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-primary">
-                  {dict.engineering.featureMatrixTitle}
-                </h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-md border border-border bg-subtle/50 p-3">
-                    <p className="text-xs font-semibold text-ink-primary">
-                      {dict.engineering.featureCron}
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-ink-secondary">
-                      {health.features.cronReseed.enabled
-                        ? dict.engineering.featureCronConfigured
-                        : dict.engineering.featureCronStandby}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border bg-subtle/50 p-3">
-                    <p className="text-xs font-semibold text-ink-primary">
-                      {dict.engineering.featureAiVision}
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-ink-secondary">
-                      {health.features.aiVision.mode === "gemini_live"
-                        ? `${dict.engineering.featureAiGemini} (${health.features.aiVision.model})`
-                        : dict.engineering.featureAiHeuristic}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border bg-subtle/50 p-3">
-                    <p className="text-xs font-semibold text-ink-primary">
-                      {dict.engineering.featureGeofencePod}
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-brand tabular-nums">
-                      PostGIS &lt;= {health.features.geofencePod.maxRadiusMeters} m
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border bg-subtle/50 p-3">
-                    <p className="text-xs font-semibold text-ink-primary">
-                      {dict.engineering.featureAuditRls}
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-brand">
-                      Admin-Only RLS · Triggers Active
-                    </p>
-                  </div>
+            {/* Operational Capability Status Rail (Integrated, Not Nested Cards) */}
+            <div className="border-t border-border bg-subtle/50 px-4 py-4 sm:px-5">
+              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                {dict.engineering.featureMatrixTitle}
+              </h3>
+              <dl className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <dt className="text-xs font-semibold text-ink-primary">
+                    {dict.engineering.featureCron}
+                  </dt>
+                  <dd className="mt-1 font-mono text-xs text-ink-secondary">
+                    {health.features.cronReseed.enabled
+                      ? dict.engineering.featureCronConfigured
+                      : dict.engineering.featureCronStandby}
+                  </dd>
                 </div>
-              </CardContent>
-            </Card>
-          </>
+
+                <div>
+                  <dt className="text-xs font-semibold text-ink-primary">
+                    {dict.engineering.featureAiVision}
+                  </dt>
+                  <dd className="mt-1 font-mono text-xs text-ink-secondary">
+                    {health.features.aiVision.mode === "gemini_live"
+                      ? `${dict.engineering.featureAiGemini} (${health.features.aiVision.model})`
+                      : dict.engineering.featureAiHeuristic}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-xs font-semibold text-ink-primary">
+                    {dict.engineering.featureGeofencePod}
+                  </dt>
+                  <dd className="mt-1 font-mono text-xs text-brand tabular-nums">
+                    PostGIS &lt;= {health.features.geofencePod.maxRadiusMeters} m
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-xs font-semibold text-ink-primary">
+                    {dict.engineering.featureAuditRls}
+                  </dt>
+                  <dd className="mt-1 font-mono text-xs text-brand">
+                    Admin-Only RLS · Triggers Active
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
         )}
       </section>
 
-      {/* 3. Defense-in-Depth Security Architecture */}
+      {/* 3. Defense-in-Depth Security Architecture (Balanced Asymmetric 2-Col Ledger, Zero Empty Grid Hole) */}
       <section
         data-testid="engineering-security-layers"
         aria-labelledby="security-layers-heading"
@@ -586,37 +570,41 @@ export function EngineeringShowcase({ initialHealth }: EngineeringShowcaseProps)
           <p className="text-sm text-ink-secondary">{dict.engineering.securitySectionDesc}</p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {dict.engineering.securityLayers.map((layer) => (
-            <Card key={layer.id} className="min-w-0">
-              <CardContent className="flex h-full flex-col justify-between gap-3 p-4">
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck
-                        className="h-4 w-4 shrink-0 text-brand"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <h3 className="text-sm font-semibold text-ink-primary">{layer.title}</h3>
-                    </div>
-                    <Badge variant="brand" className="shrink-0 font-mono text-[10px]">
-                      {layer.badge}
-                    </Badge>
+        <div className="grid gap-3 md:grid-cols-2">
+          {dict.engineering.securityLayers.map((layer, idx) => (
+            <div
+              key={layer.id}
+              className={cn(
+                "flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-border bg-surface p-5",
+                idx === 0 && "md:col-span-2",
+              )}
+            >
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck
+                      className="h-4 w-4 shrink-0 text-brand"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-sm font-semibold text-ink-primary">{layer.title}</h3>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink-secondary">{layer.detail}</p>
+                  <Badge variant="brand" className="shrink-0 font-mono">
+                    {layer.badge}
+                  </Badge>
                 </div>
+                <p className="text-sm leading-relaxed text-ink-secondary">{layer.detail}</p>
+              </div>
 
-                <div className="flex items-center gap-1.5 rounded border border-border bg-subtle px-2.5 py-1.5 font-mono text-[11px] text-ink-primary">
-                  <Terminal
-                    className="h-3.5 w-3.5 shrink-0 text-brand"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{layer.mechanism}</span>
-                </div>
-              </CardContent>
-            </Card>
+              <div className="flex items-start gap-2 border-t border-border pt-3 font-mono text-xs text-ink-primary">
+                <Terminal
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className="break-words">{layer.mechanism}</span>
+              </div>
+            </div>
           ))}
         </div>
       </section>

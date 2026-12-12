@@ -36,7 +36,7 @@ export default async function EngineeringShowcasePage() {
   ]);
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
+    <div className="flex min-h-svh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/engineering" isAuthenticated={isAuthenticated} />
       <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <EngineeringShowcase initialHealth={initialHealth} />

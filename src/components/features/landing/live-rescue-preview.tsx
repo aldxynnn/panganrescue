@@ -8,7 +8,6 @@ import { useMemo, useState } from "react";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DEFAULT_RADIUS_KM,
@@ -30,11 +29,11 @@ const RescueMap = dynamic(
         aria-label="Loading interactive corridor map"
       >
         <div className="flex gap-2">
-          <Skeleton className="h-7 w-20 rounded-full" />
-          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+          <Skeleton className="h-8 w-24 rounded-md" />
         </div>
         <div className="space-y-2">
-          <Skeleton className="h-3.5 w-44" />
+          <Skeleton className="h-4 w-44" />
           <Skeleton className="h-3 w-56" />
         </div>
       </div>
@@ -97,17 +96,19 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
   const corridorCenter = CORRIDOR_CENTERS[cityFilter];
 
   return (
-    <div className="grid w-full min-w-0 gap-4 lg:grid-cols-12">
+    <div className="grid w-full min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-12 lg:divide-x lg:divide-border">
       {/* 60% Desktop Width: Live Interactive MapLibre GL Corridor Preview */}
-      <Card className="flex min-w-0 flex-col overflow-hidden lg:col-span-7">
-        <CardHeader className="border-b border-border bg-surface pb-4">
+      <div className="flex min-w-0 flex-col lg:col-span-7">
+        <div className="border-b border-border px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                 {dict.landing.corridorEyebrowPrefix} ·{" "}
                 {source === "supabase" ? dict.landing.corridorLiveDb : dict.landing.corridorSeeded}
               </p>
-              <CardTitle className="mt-1 text-lg">{dict.landing.corridorTitle}</CardTitle>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink-primary">
+                {dict.landing.corridorTitle}
+              </h2>
             </div>
             <div
               className="flex flex-wrap gap-1.5"
@@ -121,9 +122,9 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
                   aria-pressed={cityFilter === city}
                   onClick={() => setCityFilter(city)}
                   className={cn(
-                    "min-h-[36px] rounded-md border px-3 text-xs font-semibold transition-colors",
+                    "min-h-[38px] rounded-md border px-3 text-xs font-semibold transition-colors",
                     cityFilter === city
-                      ? "border-brand bg-brand text-white"
+                      ? "border-brand bg-brand text-brand-foreground"
                       : "border-border bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary",
                   )}
                 >
@@ -132,8 +133,9 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
               ))}
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="flex flex-1 flex-col p-0">
+        </div>
+
+        <div className="flex flex-1 flex-col">
           <div className="relative h-[340px] w-full min-w-0 max-w-full overflow-hidden sm:h-[390px] lg:min-h-[420px] lg:flex-1">
             <RescueMap
               mode="preview"
@@ -146,23 +148,23 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
             />
           </div>
 
-          {/* Docked Active Listing Summary Footer (Zero Overlap With Map Markers) */}
+          {/* Docked Active Listing Summary Footer */}
           {activeListing ? (
             <motion.div
               key={activeListing.id}
-              initial={{ opacity: 0.6, y: 4 }}
+              initial={{ opacity: 0.7, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.16 }}
-              className="border-t border-border bg-surface p-3.5 sm:px-4"
+              transition={{ duration: 0.15 }}
+              className="border-t border-border bg-subtle/60 px-4 py-3.5 sm:px-5"
             >
-              <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-brand">
+                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
                       {inferCityFromListing(activeListing)}
                     </span>
                     {activeListing.latitude !== null && activeListing.longitude !== null ? (
-                      <span className="font-mono text-[11px] text-ink-secondary tabular-nums">
+                      <span className="font-mono text-xs text-ink-secondary tabular-nums">
                         {activeListing.latitude.toFixed(4)}, {activeListing.longitude.toFixed(4)}
                       </span>
                     ) : null}
@@ -183,25 +185,28 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
               </div>
             </motion.div>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      {/* 40% Desktop Width: Scrollable Live Rescue Feed */}
-      <Card className="flex min-w-0 flex-col lg:col-span-5">
-        <CardHeader className="border-b border-border pb-4">
+      {/* 40% Desktop Width: Scrollable Live Rescue Dispatch Queue */}
+      <div className="flex min-w-0 flex-col border-t border-border lg:col-span-5 lg:border-t-0">
+        <div className="border-b border-border px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                 {dict.landing.queueEyebrow}
               </p>
-              <CardTitle className="mt-1 text-lg">{dict.landing.queueTitle}</CardTitle>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink-primary">
+                {dict.landing.queueTitle}
+              </h2>
             </div>
-            <Badge variant="brand" className="shrink-0 font-mono">
+            <Badge variant="brand" className="shrink-0 font-mono tracking-wider">
               {filteredListings.length} {dict.landing.activeBadgeSuffix}
             </Badge>
           </div>
-        </CardHeader>
-        <CardContent className="flex-1 divide-y divide-border p-0">
+        </div>
+
+        <div className="flex-1 divide-y divide-border">
           {filteredListings.map((item) => {
             const isSelected = activeListing?.id === item.id;
 
@@ -212,8 +217,10 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
                 aria-pressed={isSelected}
                 onClick={() => setSelectedId(item.id)}
                 className={cn(
-                  "w-full min-w-0 p-4 text-left transition-colors hover:bg-subtle/70",
-                  isSelected && "bg-brand-mint/45",
+                  "w-full min-w-0 border-l-2 p-4 text-left transition-colors hover:bg-subtle/70",
+                  isSelected
+                    ? "border-l-brand bg-brand-mint/60"
+                    : "border-l-transparent bg-transparent",
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -248,7 +255,7 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
                     </span>
                   </div>
                   {item.donor ? (
-                    <span className="inline-flex min-w-0 items-center gap-1 text-[11px]">
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs">
                       <ShieldCheck
                         className="h-3.5 w-3.5 shrink-0 text-brand"
                         strokeWidth={1.75}
@@ -263,8 +270,8 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
               </button>
             );
           })}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

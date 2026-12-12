@@ -566,7 +566,7 @@ export function CreateListingForm({
                             shouldValidate: true,
                           })
                         }
-                        className="font-mono text-[11px] font-medium text-brand hover:underline"
+                        className="font-mono text-xs font-medium text-brand hover:underline"
                       >
                         {interpolateMessage(dict.donor.useEstimatedTemplate, {
                           count: estimatedPortions,
@@ -869,7 +869,7 @@ export function CreateListingForm({
                       <p className="mt-2 text-sm font-medium text-ink-primary">
                         {dict.donor.dropPhotoPrompt}
                       </p>
-                      <p className="mt-1 font-mono text-[11px] text-ink-secondary">
+                      <p className="mt-1 font-mono text-xs text-ink-secondary">
                         {dict.donor.photoHint}
                       </p>
                     </>
@@ -910,7 +910,7 @@ export function CreateListingForm({
                     <Badge
                       data-testid="ai-analysis-mode-badge"
                       variant={aiResult.mode === "gemini" ? "ok" : "urgent"}
-                      className="font-mono text-[10px]"
+                      className="font-mono text-xs"
                     >
                       {aiResult.mode === "gemini"
                         ? dict.donor.aiModeGemini
@@ -919,37 +919,31 @@ export function CreateListingForm({
                   </div>
 
                   {aiResult.mode === "heuristic_fallback" ? (
-                    <p className="rounded-md border border-status-urgent/35 bg-status-urgentTint px-2.5 py-2 text-[11px] leading-relaxed text-status-urgentInk">
+                    <p className="rounded-md border border-status-urgent/35 bg-status-urgentTint px-2.5 py-2 text-xs leading-relaxed text-status-urgentInk">
                       {dict.donor.aiHeuristicNotice}
                     </p>
                   ) : null}
 
                   <dl className="space-y-2 text-xs">
                     <div>
-                      <dt className="text-[11px] text-ink-secondary">
-                        {dict.donor.aiSuggestedTitle}
-                      </dt>
+                      <dt className="text-xs text-ink-secondary">{dict.donor.aiSuggestedTitle}</dt>
                       <dd className="font-semibold text-ink-primary">{aiResult.analysis.title}</dd>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <dt className="text-[11px] text-ink-secondary">
-                          {dict.rescue.categoryLabel}
-                        </dt>
+                        <dt className="text-xs text-ink-secondary">{dict.rescue.categoryLabel}</dt>
                         <dd className="font-medium text-ink-primary">
                           {dict.common.foodCategories[aiResult.analysis.category]}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-ink-secondary">
-                          {dict.rescue.storageLabel}
-                        </dt>
+                        <dt className="text-xs text-ink-secondary">{dict.rescue.storageLabel}</dt>
                         <dd className="font-medium text-ink-primary">
                           {dict.common.storageShort[aiResult.analysis.storageTier]}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-ink-secondary">
+                        <dt className="text-xs text-ink-secondary">
                           {dict.donor.aiSuggestedPortions}
                         </dt>
                         <dd className="font-mono font-semibold text-ink-primary tabular-nums">
@@ -958,7 +952,7 @@ export function CreateListingForm({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-ink-secondary">
+                        <dt className="text-xs text-ink-secondary">
                           {dict.donor.aiSuggestedWindow}
                         </dt>
                         <dd className="font-mono font-semibold text-brand tabular-nums">
@@ -969,18 +963,18 @@ export function CreateListingForm({
                       </div>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-ink-secondary">
+                      <dt className="text-xs text-ink-secondary">
                         {dict.donor.aiSuggestedAllergens}
                       </dt>
                       <dd className="mt-1 flex flex-wrap gap-1">
                         {aiResult.analysis.allergenTags.length > 0 ? (
                           aiResult.analysis.allergenTags.map((tag) => (
-                            <Badge key={tag} variant="default" className="font-mono text-[10px]">
+                            <Badge key={tag} variant="default" className="font-mono text-xs">
                               {tag}
                             </Badge>
                           ))
                         ) : (
-                          <span className="text-[11px] text-ink-secondary">
+                          <span className="text-xs text-ink-secondary">
                             {dict.donor.aiNoAllergens}
                           </span>
                         )}
@@ -991,7 +985,7 @@ export function CreateListingForm({
                   {aiApplied ? (
                     <p
                       role="status"
-                      className="flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-mint px-2.5 py-2 text-[11px] font-medium text-brand"
+                      className="flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-mint px-2.5 py-2 text-xs font-medium text-brand"
                     >
                       <CheckCircle2
                         className="h-3.5 w-3.5 shrink-0"
