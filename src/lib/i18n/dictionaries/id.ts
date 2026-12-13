@@ -791,7 +791,7 @@ export const idDictionary: Dictionary = {
     selectedRoutePrefix: "Rute ke titik terpilih:",
   },
   demo: {
-    eyebrow: "Simulasi Operasional Phase 2",
+    eyebrow: "Simulasi Operasional Lapangan",
     title: "Pratinjau Fitur Interaktif PanganRescue v2.0",
     subtitle:
       "Uji asisten AI Photo-to-Listing, koordinasi WhatsApp, pemindai QR + Geofenced POD, rute ETA OSRM, dan Sertifikat Dampak ESG PDF dengan data koridor sintetis.",
@@ -914,7 +914,6 @@ export const idDictionary: Dictionary = {
     docsTitle: "Dokumentasi & Kode",
     githubRepo: "Repositori GitHub",
     architectureDoc: "Arsitektur Teknis",
-    designSystemDoc: "Sistem Desain",
     securityDoc: "Kebijakan Keamanan",
     legalTitle: "Privasi & Kepatuhan",
     privacyPolicy: "Kebijakan Privasi",

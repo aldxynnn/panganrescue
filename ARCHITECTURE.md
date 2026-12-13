@@ -57,7 +57,6 @@ panganrescue/
 │   └── e2e/                        # Playwright critical flows, CSP, axe-core WCAG 2.1 AA, screenshot suite
 ├── ARCHITECTURE.md
 ├── CHANGELOG.md
-├── DESIGN_SYSTEM.md
 ├── SECURITY.md
 ├── vercel.json                     # 4-hour Vercel Cron schedule for /api/cron/reseed-demo
 └── README.md

@@ -723,7 +723,6 @@ export interface Dictionary {
     docsTitle: string;
     githubRepo: string;
     architectureDoc: string;
-    designSystemDoc: string;
     securityDoc: string;
     legalTitle: string;
     privacyPolicy: string;

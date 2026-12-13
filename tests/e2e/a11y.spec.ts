@@ -120,7 +120,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     });
   }
 
-  test("Phase 2 /demo Courier/QR modal and ESG tabs pass WCAG 2.1 AA with zero critical/serious violations", async ({
+  test("/demo Courier/QR modal and ESG tabs pass WCAG 2.1 AA with zero critical/serious violations", async ({
     page,
   }) => {
     await stubMapTiles(page);
@@ -162,7 +162,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     ).toEqual([]);
   });
 
-  test("Phase 3 /engineering after running concurrency simulation passes WCAG 2.1 AA with zero critical/serious violations", async ({
+  test("/engineering after running concurrency simulation passes WCAG 2.1 AA with zero critical/serious violations", async ({
     page,
   }) => {
     await stubMapTiles(page);

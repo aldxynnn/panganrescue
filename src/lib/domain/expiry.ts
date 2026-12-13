@@ -47,7 +47,7 @@ export function resolveExpiryStatus(
 }
 
 /**
- * Maps remaining shelf-life to DESIGN_SYSTEM.md visual badge tokens:
+ * Maps remaining shelf-life to status badge tokens:
  * - `> 4h`: `ok` (`--status-ok`)
  * - `2h–4h`: `urgent` (`--status-urgent`)
  * - `< 2h`: `critical` (`--status-critical`)

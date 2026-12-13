@@ -229,7 +229,7 @@ function buildDemoFixtures(nowIso: string): {
   };
 }
 
-export function Phase2DemoSandbox({ initialNowIso }: { initialNowIso: string }) {
+export function FieldDemoSandbox({ initialNowIso }: { initialNowIso: string }) {
   const { dict } = useI18n();
   const [activeTab, setActiveTab] = useState<SandboxTab>("ai");
 

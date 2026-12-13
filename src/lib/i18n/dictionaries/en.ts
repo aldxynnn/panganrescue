@@ -789,7 +789,7 @@ export const enDictionary: Dictionary = {
     selectedRoutePrefix: "Route to selected:",
   },
   demo: {
-    eyebrow: "Phase 2 Operational Simulation",
+    eyebrow: "Field Operations Sandbox",
     title: "PanganRescue v2.0 Interactive Feature Preview",
     subtitle:
       "Test the AI Photo-to-Listing assistant, WhatsApp coordination, QR scanner + Geofenced POD, OSRM ETA routing, and ESG PDF Certificate using synthetic corridor data.",
@@ -913,7 +913,6 @@ export const enDictionary: Dictionary = {
     docsTitle: "Documentation & Code",
     githubRepo: "GitHub Repository",
     architectureDoc: "Technical Architecture",
-    designSystemDoc: "Design System",
     securityDoc: "Security Policy",
     legalTitle: "Privacy & Governance",
     privacyPolicy: "Privacy Policy",

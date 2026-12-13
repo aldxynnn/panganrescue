@@ -605,7 +605,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Phase 2 /rescue supports opt-in Urgent Surplus Alerts toast fallback and route ETA pill", async ({
+  test("/rescue supports opt-in Urgent Surplus Alerts toast fallback and route ETA pill", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);
@@ -653,7 +653,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Phase 2 AI Photo-to-Listing (heuristic fallback), WhatsApp link, QR Scanner manual modal, POD geofence, and ESG PDF downloads", async ({
+  test("AI Photo-to-Listing (heuristic fallback), WhatsApp link, QR Scanner manual modal, POD geofence, and ESG PDF downloads", async ({
     page,
     context,
   }) => {
@@ -776,7 +776,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Phase 3 /engineering showcases live /api/health telemetry, executes 2-request concurrency simulation (200 + 409), and switches ID | EN", async ({
+  test("/engineering showcases live /api/health telemetry, executes 2-request concurrency simulation (200 + 409), and switches ID | EN", async ({
     page,
     request,
   }) => {
@@ -834,7 +834,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Phase 3 Security Headers & Zero CSP Violations across /, /rescue, /register, and /engineering", async ({
+  test("Security Headers & Zero CSP Violations across /, /rescue, /register, and /engineering", async ({
     page,
   }) => {
     const errors = await setupDeterministicPage(page);

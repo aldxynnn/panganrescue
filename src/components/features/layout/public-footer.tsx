@@ -114,17 +114,6 @@ export function PublicFooter() {
               </li>
               <li>
                 <a
-                  href={`${GITHUB_REPO_URL}/blob/main/DESIGN.md`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-brand hover:underline"
-                >
-                  <span>{dict.footer.designSystemDoc}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </a>
-              </li>
-              <li>
-                <a
                   href={`${GITHUB_REPO_URL}/blob/main/SECURITY.md`}
                   target="_blank"
                   rel="noopener noreferrer"

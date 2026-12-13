@@ -10,7 +10,7 @@ Thank you for contributing to **PanganRescue**! To keep the codebase reliable, a
    npm install
    ```
 3. Copy `.env.example` to `.env.local` if connecting to a live Supabase project (leave unconfigured to test demo fallback mode).
-4. Review [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) before making architectural or UI changes.
+4. Review [`ARCHITECTURE.md`](./ARCHITECTURE.md) before making architectural or UI changes.
 
 ## Commit & Branch Conventions
 
@@ -31,7 +31,7 @@ We use **Conventional Commits**:
   - Keep Page guards (`src/lib/auth/page-guard.ts`) separate from JSON API guards (`src/lib/auth/api-guard.ts`).
   - Never interpolate user-supplied strings into raw HTML.
 - **Database Migrations:** Add new schema/RLS changes as numbered migrations (`supabase/migrations/00N_*.sql`) rather than editing previously applied migrations.
-- **UI & Accessibility:** Follow the Warm Utility token palette in `DESIGN_SYSTEM.md`, maintain WCAG 2.1 AA contrast, and keep `44px+` touch targets on mobile.
+- **UI & Accessibility:** Follow the theme CSS variables in `src/app/globals.css`, maintain WCAG 2.1 AA contrast, and keep `44px+` touch targets on mobile.
 
 ## Mandatory Verification Gate
 
