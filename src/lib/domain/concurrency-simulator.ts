@@ -224,6 +224,9 @@ const postgresAttemptSchema = z.object({
   duration_ms: z.number().nonnegative(),
 });
 
+const MAX_INFLIGHT_DB_SIMULATIONS = 4;
+let inflightDbSimulations = 0;
+
 /**
  * Executes a real 2-transaction PostgreSQL `SELECT ... FOR UPDATE` race against the isolated
  * `private.concurrency_simulation_slots` scratch table when `SUPABASE_SERVICE_ROLE_KEY` is
@@ -234,12 +237,17 @@ export async function runConcurrencySimulation(
 ): Promise<ConcurrencySimulationResult> {
   const parsed = simulateConcurrencyRequestSchema.parse(input);
 
-  if (!isSupabaseConfigured() || !isSupabaseServiceRoleConfigured()) {
+  if (
+    !isSupabaseConfigured() ||
+    !isSupabaseServiceRoleConfigured() ||
+    inflightDbSimulations >= MAX_INFLIGHT_DB_SIMULATIONS
+  ) {
     return runInProcessConcurrencySimulation(parsed);
   }
 
   const runId = randomUUID();
   const adminClient = createAdminSupabaseClient();
+  inflightDbSimulations += 1;
 
   try {
     const init = await adminClient.rpc("init_concurrency_sim_slot", { p_run_id: runId });
@@ -313,6 +321,7 @@ export async function runConcurrencySimulation(
   } catch {
     return runInProcessConcurrencySimulation(parsed);
   } finally {
+    inflightDbSimulations = Math.max(0, inflightDbSimulations - 1);
     try {
       await adminClient.rpc("cleanup_concurrency_sim_slot", { p_run_id: runId });
     } catch {

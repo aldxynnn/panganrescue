@@ -19,7 +19,7 @@ const buckets = new Map<string, BucketEntry>();
 const MAX_BUCKETS = 2000;
 
 function pruneStaleBuckets(now: number, maxWindowMs: number): void {
-  if (buckets.size <= MAX_BUCKETS) {
+  if (buckets.size < MAX_BUCKETS) {
     return;
   }
   const cutoff = now - maxWindowMs;
@@ -28,6 +28,14 @@ function pruneStaleBuckets(now: number, maxWindowMs: number): void {
     if (latest < cutoff) {
       buckets.delete(key);
     }
+  }
+  // Enforce hard upper bound even under spoofed IP floods within the active window (LRU/FIFO eviction)
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    buckets.delete(oldestKey);
   }
 }
 
@@ -43,7 +51,9 @@ export function checkRateLimit(
   const { limit, windowMs } = config;
   const windowStart = now - windowMs;
 
-  pruneStaleBuckets(now, windowMs);
+  if (!buckets.has(key)) {
+    pruneStaleBuckets(now, windowMs);
+  }
 
   const existing = buckets.get(key);
   const recent = existing ? existing.timestamps.filter((ts) => ts > windowStart) : [];
@@ -52,6 +62,7 @@ export function checkRateLimit(
     const oldest = recent[0] ?? now;
     const resetAt = oldest + windowMs;
     const retryAfterSec = Math.max(1, Math.ceil((resetAt - now) / 1000));
+    buckets.delete(key);
     buckets.set(key, { timestamps: recent });
     return {
       allowed: false,
@@ -63,6 +74,7 @@ export function checkRateLimit(
   }
 
   recent.push(now);
+  buckets.delete(key);
   buckets.set(key, { timestamps: recent });
 
   return {
@@ -121,9 +133,9 @@ export function checkCompositeRateLimit(
 }
 
 export function extractClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(",")[0]?.trim();
     if (first && first.length <= 64) {
       return first;
     }
@@ -132,6 +144,14 @@ export function extractClientIp(request: Request): string {
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp && realIp.length <= 64) {
     return realIp;
+  }
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first && first.length <= 64) {
+      return first;
+    }
   }
 
   return "unknown";

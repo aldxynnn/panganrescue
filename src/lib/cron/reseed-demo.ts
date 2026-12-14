@@ -3,8 +3,14 @@ import { z } from "@/lib/zod";
 import { verifyCronAuthorization } from "@/lib/auth/cron-guard";
 import { isSupabaseConfigured } from "@/lib/env";
 import { logger } from "@/lib/observability/logger";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { createAdminSupabaseClient, isSupabaseServiceRoleConfigured } from "@/lib/supabase/admin";
 import type { ReseedDemoSummary } from "@/types/database";
+
+const CRON_RATE_LIMIT = {
+  limit: 15,
+  windowMs: 60_000,
+} as const;
 
 const reseedSummarySchema = z.object({
   ok: z.boolean(),
@@ -33,6 +39,28 @@ export async function handleReseedDemoCron(
   request: Request,
   deps: ReseedCronDependencies = {},
 ): Promise<NextResponse> {
+  const clientIp = extractClientIp(request);
+  const rateLimit = checkRateLimit(`cron-reseed:ip:${clientIp}`, CRON_RATE_LIMIT);
+  if (!rateLimit.allowed) {
+    logger.warn({
+      route: "/api/cron/reseed-demo",
+      event: "rate_limit_exceeded",
+      metadata: { retryAfterSec: rateLimit.retryAfterSec },
+    });
+    return NextResponse.json(
+      {
+        error: {
+          code: "RATE_LIMITED",
+          message: "Too many cron requests. Please wait before retrying.",
+        },
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSec) },
+      },
+    );
+  }
+
   const authHeader = request.headers.get("authorization");
   const secret = "cronSecret" in deps ? deps.cronSecret : process.env.CRON_SECRET;
 
