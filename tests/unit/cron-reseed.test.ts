@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { POST as postCron } from "@/app/api/cron/reseed-demo/route";
 import { verifyCronAuthorization } from "@/lib/auth/cron-guard";
 import { handleReseedDemoCron } from "@/lib/cron/reseed-demo";
+import { resetRateLimitBuckets } from "@/lib/security/rate-limit";
 
 const VALID_SECRET = "panganrescue-super-secret-cron-token-2026";
 
@@ -36,6 +38,10 @@ describe("verifyCronAuthorization", () => {
 });
 
 describe("handleReseedDemoCron (/api/cron/reseed-demo)", () => {
+  beforeEach(() => {
+    resetRateLimitBuckets();
+  });
+
   it("returns 401 JSON when CRON_SECRET env is empty", async () => {
     const response = await handleReseedDemoCron(makeCronRequest(`Bearer ${VALID_SECRET}`), {
       cronSecret: "",
@@ -109,5 +115,36 @@ describe("handleReseedDemoCron (/api/cron/reseed-demo)", () => {
     expect(body.status).toBe("ok");
     expect(body.summary.active_listings_count).toBeGreaterThanOrEqual(6);
     expect(body.summary.cleaned_junk_listings).toBe(2);
+  });
+
+  it("enforces per-IP rate limiting (429) against brute-force spam and fails closed on POST", async () => {
+    const postRes = await postCron(
+      new Request("http://localhost:3000/api/cron/reseed-demo", {
+        method: "POST",
+        headers: { "x-forwarded-for": "203.0.113.77", authorization: "Bearer wrong" },
+      }),
+    );
+    expect(postRes.status).toBe(401);
+
+    for (let i = 0; i < 14; i += 1) {
+      const r = await handleReseedDemoCron(
+        new Request("http://localhost:3000/api/cron/reseed-demo", {
+          method: "GET",
+          headers: { "x-forwarded-for": "203.0.113.77", authorization: "Bearer wrong" },
+        }),
+        { cronSecret: VALID_SECRET },
+      );
+      expect(r.status).toBe(401);
+    }
+
+    const blocked = await handleReseedDemoCron(
+      new Request("http://localhost:3000/api/cron/reseed-demo", {
+        method: "GET",
+        headers: { "x-forwarded-for": "203.0.113.77", authorization: "Bearer wrong" },
+      }),
+      { cronSecret: VALID_SECRET },
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).toBeTruthy();
   });
 });

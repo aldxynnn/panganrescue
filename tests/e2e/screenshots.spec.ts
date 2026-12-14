@@ -108,9 +108,15 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
       mobilePage.waitForTimeout(6000),
     ]);
     await mobilePage.waitForTimeout(2500);
-    await mobilePage
-      .getByTestId("mobile-view-toggle")
-      .evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await mobilePage.evaluate(() => {
+      const toggle = document.querySelector('[data-testid="mobile-view-toggle"]');
+      const header = document.querySelector("header");
+      if (toggle) {
+        const headerHeight = header ? header.getBoundingClientRect().height : 112;
+        const targetTop = toggle.getBoundingClientRect().top + window.scrollY - headerHeight - 10;
+        window.scrollTo({ top: Math.max(0, targetTop), behavior: "instant" });
+      }
+    });
     await mobilePage.waitForTimeout(400);
     await mobilePage.screenshot({
       path: path.join(SCREENSHOT_DIR, "rescue-mobile.png"),

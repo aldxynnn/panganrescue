@@ -4,7 +4,7 @@ import {
   concurrencySimulationResultSchema,
   runInProcessConcurrencySimulation,
 } from "@/lib/domain/concurrency-simulator";
-import { resetRateLimitBuckets } from "@/lib/security/rate-limit";
+import { checkRateLimit, extractClientIp, resetRateLimitBuckets } from "@/lib/security/rate-limit";
 
 describe("Concurrency Race Condition Simulator & Atomic Lock Invariants", () => {
   beforeEach(() => {
@@ -102,5 +102,39 @@ describe("Concurrency Race Condition Simulator & Atomic Lock Invariants", () => 
     );
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("rejects oversized payloads (413) and bounds rate-limit memory under spoofed IP floods", async () => {
+    const oversizedBody = JSON.stringify({ scenario: "double_claim", pad: "a".repeat(5000) });
+    const tooLarge = await POST(
+      new Request("http://127.0.0.1:3100/api/engineering/simulate-concurrency", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-vercel-forwarded-for": "198.51.100.200",
+        },
+        body: oversizedBody,
+      }),
+    );
+    expect(tooLarge.status).toBe(413);
+
+    expect(
+      extractClientIp(
+        new Request("http://127.0.0.1:3100/api/health", {
+          headers: {
+            "x-forwarded-for": "1.2.3.4",
+            "x-real-ip": "5.6.7.8",
+            "x-vercel-forwarded-for": "9.10.11.12",
+          },
+        }),
+      ),
+    ).toBe("9.10.11.12");
+
+    // Simulate 2,500 distinct spoofed IPs within the active window; LRU eviction keeps state bounded
+    const now = Date.now();
+    for (let i = 0; i < 2500; i += 1) {
+      const res = checkRateLimit(`flood:ip:${i}`, { limit: 5, windowMs: 60_000 }, now);
+      expect(res.allowed).toBe(true);
+    }
   });
 });

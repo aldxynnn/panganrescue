@@ -79,6 +79,7 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
     "/forgot-password",
     "/reset-password",
     "/demo",
+    "/offline",
   ] as const) {
     test(`Page ${route} has zero critical or serious axe-core violations`, async ({ page }) => {
       await stubMapTiles(page);

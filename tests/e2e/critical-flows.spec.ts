@@ -405,6 +405,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
         "/register",
         "/forgot-password",
         "/reset-password",
+        "/offline",
       ] as const) {
         await page.goto(route, { waitUntil: "domcontentloaded" });
         if (route === "/rescue") {
@@ -696,6 +697,14 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
 
     const analyzeBtn = page.getByTestId("ai-analyze-photo-btn");
     await expect(analyzeBtn).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const imgs = Array.from(document.querySelectorAll("img"));
+          return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+        }),
+      )
+      .toBe(true);
     await analyzeBtn.click();
 
     await expect(page.getByTestId("ai-analysis-result")).toBeVisible();
