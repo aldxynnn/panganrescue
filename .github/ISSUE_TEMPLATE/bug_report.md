@@ -16,7 +16,7 @@ A clear and concise description of what the bug is.
 
 ## Expected Behavior
 
-What you expected to happen according to `ARCHITECTURE.md` or `DESIGN_SYSTEM.md`.
+What you expected to happen according to `docs/ARCHITECTURE.md`.
 
 ## Environment
 

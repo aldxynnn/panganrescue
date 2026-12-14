@@ -99,7 +99,7 @@ export function PublicFooter() {
               </li>
               <li>
                 <a
-                  href={`${GITHUB_REPO_URL}/blob/main/ARCHITECTURE.md`}
+                  href={`${GITHUB_REPO_URL}/blob/main/docs/ARCHITECTURE.md`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition-colors hover:text-brand hover:underline"

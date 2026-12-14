@@ -10,7 +10,7 @@ Thank you for contributing to **PanganRescue**! To keep the codebase reliable, a
    npm install
    ```
 3. Copy `.env.example` to `.env.local` if connecting to a live Supabase project (leave unconfigured to test demo fallback mode).
-4. Review [`ARCHITECTURE.md`](./ARCHITECTURE.md) before making architectural or UI changes.
+4. Review [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) before making architectural or UI changes.
 
 ## Commit & Branch Conventions
 
