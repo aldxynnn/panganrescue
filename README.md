@@ -1,221 +1,111 @@
-# PanganRescue
+# PanganRescue — Real-Time Food Surplus Rescue PWA
 
-**Real-time food surplus rescue and redistribution web app (PWA)** connecting commercial kitchens with street-outreach volunteers, orphanages, food banks, and volunteer couriers across Indonesia (Jabodetabek & Bandung corridors).
+**PanganRescue helps hotels, bakeries, and supermarkets pass safe surplus food to nearby food banks, orphanages, and street-outreach volunteers before it expires.**
+
+Donors post surplus batches with strict shelf-life deadlines, recipients claim portions under database row locks so two teams never claim the same batch, and volunteer couriers verify handover with QR codes, a 3-point safety checklist, and geofenced Proof of Delivery.
 
 [![CI](https://github.com/aldxynnn/panganrescue/actions/workflows/ci.yml/badge.svg)](https://github.com/aldxynnn/panganrescue/actions/workflows/ci.yml)
 [![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-0F5132)](https://github.com/aldxynnn/panganrescue/releases/tag/v2.0.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F5132.svg)](./LICENSE)
-![Next.js 15](https://img.shields.io/badge/Next.js-15-111827?logo=nextdotjs&logoColor=white)
-![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-0F5132?logo=typescript&logoColor=white)
-![Supabase PostGIS](https://img.shields.io/badge/Supabase-PostGIS-0F5132?logo=supabase&logoColor=white)
-![Vitest 106 Unit Tests](https://img.shields.io/badge/Vitest-106%20unit%20tests-0F5132?logo=vitest&logoColor=white)
-![Playwright 27 E2E + WCAG 2.1 AA](https://img.shields.io/badge/Playwright-27%20E2E%20%2B%20WCAG%202.1%20AA-0F5132?logo=playwright&logoColor=white)
-![Prod Audit: 0 Vulnerabilities](https://img.shields.io/badge/Prod%20Audit-0%20vulnerabilities-15803D)
+
+**Stack:** Next.js 15 (App Router, React 19, TypeScript) · Supabase (PostgreSQL + PostGIS, `FORCE RLS`, Realtime, Storage) · MapLibre GL JS · Zod v4 · Playwright & Vitest
 
 ---
 
-## Live Routes
+## Try it in 1 minute
 
-| Route                           | Live URL                                                                           | Purpose                                                                                                 |
-| :------------------------------ | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Landing & Corridor Overview** | [panganrescue.vercel.app](https://panganrescue.vercel.app/)                        | Live PostGIS corridor map, urgency queue, anonymized KPIs, `ID \| EN` i18n                              |
-| **Live Rescue Map**             | [panganrescue.vercel.app/rescue](https://panganrescue.vercel.app/rescue)           | MapLibre GeoJSON clustering, OSRM road ETA polylines, opt-in Realtime urgent alerts (`<= 2h`)           |
-| **Public Impact Ledger**        | [panganrescue.vercel.app/impact](https://panganrescue.vercel.app/impact)           | Zero-PII rescued weight (`kg`), portions, category-weighted `CO2e` charts, anonymized delivery ledger   |
-| **Concurrency & Health Probe**  | [panganrescue.vercel.app/engineering](https://panganrescue.vercel.app/engineering) | Live `SELECT ... FOR UPDATE` race test (`200 OK` vs `409 Conflict`) and PostGIS latency telemetry       |
-| **Demo Sign-In**                | [panganrescue.vercel.app/login](https://panganrescue.vercel.app/login)             | Quick role switcher pre-filling **Donor**, **Recipient**, **Courier**, and **Admin** demo accounts      |
-| **Interactive Field Sandbox**   | [panganrescue.vercel.app/demo](https://panganrescue.vercel.app/demo)               | Synthetic sandbox for AI Photo-to-Listing fallback, QR handover modal, POD geofence, and ESG PDF export |
+| What                     | Link                                                        | Login / Notes                                                                                                    |
+| :----------------------- | :---------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| **Live app & map**       | [panganrescue.vercel.app](https://panganrescue.vercel.app/) | Click a **Demo account** button on [/login](https://panganrescue.vercel.app/login) (password: `PanganDemo2026!`) |
+| **Live rescue map**      | [/rescue](https://panganrescue.vercel.app/rescue)           | PostGIS `ST_DWithin` radius search, MapLibre clustering, OSRM route ETA                                          |
+| **Public impact ledger** | [/impact](https://panganrescue.vercel.app/impact)           | Zero-PII weight (`kg`), portions, and category `CO2e` metrics                                                    |
+| **Concurrency probe**    | [/engineering](https://panganrescue.vercel.app/engineering) | Fires 2 overlapping requests against `SELECT ... FOR UPDATE` (`200` + `409`)                                     |
+| **Field sandbox**        | [/demo](https://panganrescue.vercel.app/demo)               | Try AI photo intake, QR modal, `<= 250 m` POD geofence, and ESG PDF export without signing in                    |
+| **Health probe**         | [/api/health](https://panganrescue.vercel.app/api/health)   | Live PostGIS query latency, active urgent count, and feature status                                              |
+
+> [!NOTE]
+> Demo accounts on `/login` (`kitchen@aryadutamenteng.example.id` Donor, `koordinator@nasimalamjakarta.example.id` Recipient, `rizky.courier@panganrescue.example.id` Courier, `ops.admin@panganrescue.example.id` Admin) share password `PanganDemo2026!`. A Vercel Schedule resets corridor listings every 4 hours.
+
+**Suggested walkthrough:** open `/rescue` to filter urgent surplus on the clustered map → sign in on `/login` as **Donor** or **Recipient** → run the 2-request race simulator on `/engineering` → test QR handover, POD geofence, and ESG PDF export on `/demo`.
 
 ---
 
 ## Screenshots
 
-### Landing & Live Corridor Dispatch (`1440x900`)
+|                      Landing & live corridor                       |                       Desktop rescue map (`/rescue`)                        |
+| :----------------------------------------------------------------: | :-------------------------------------------------------------------------: |
+| ![PanganRescue landing page](docs/screenshots/landing-desktop.png) | ![PanganRescue desktop rescue map](docs/screenshots/rescue-map-desktop.png) |
 
-![PanganRescue Landing Page](docs/screenshots/landing-desktop.png)
-
-### Live PostGIS Rescue Map & Mobile PWA (`390x844`)
-
-|        Desktop Split-Screen (`60%` Clustered MapLibre / `40%` Feed)         |                               Mobile Field Dispatch (`390x844` PWA)                                |
-| :-------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------: |
-| ![PanganRescue Desktop Rescue Map](docs/screenshots/rescue-map-desktop.png) | <img src="docs/screenshots/rescue-mobile.png" alt="PanganRescue Mobile Rescue View" width="280" /> |
-
-### Public Impact Ledger & Concurrency Simulator
-
-|                            Public Impact Dashboard                             |                 Concurrency & PostGIS Telemetry (`/engineering`)                 |
-| :----------------------------------------------------------------------------: | :------------------------------------------------------------------------------: |
-| ![PanganRescue Public Impact Dashboard](docs/screenshots/impact-dashboard.png) | ![PanganRescue Engineering Telemetry](docs/screenshots/engineering-showcase.png) |
+|                        Public impact ledger (`/impact`)                        |                    Concurrency & telemetry (`/engineering`)                     |                                            Mobile PWA (`/rescue`)                                            |
+| :----------------------------------------------------------------------------: | :-----------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: |
+| ![PanganRescue public impact dashboard](docs/screenshots/impact-dashboard.png) | ![PanganRescue engineering showcase](docs/screenshots/engineering-showcase.png) | <img src="docs/screenshots/rescue-mobile.png" width="240" alt="PanganRescue mobile rescue map at 390x844" /> |
 
 ---
 
-## Problem & Core System Design
+## What I built
 
-Commercial kitchens, bakeries, restaurants, and supermarkets discard safe surplus food daily because manual coordination fails under short expiry windows, lacks geospatial courier matching, and offers no verified chain-of-custody or impact reporting.
-
-PanganRescue models food rescue around strict shelf-life windows (`available` -> `urgent` -> hard-locked `expired`) enforced at the database layer:
-
-- **Geospatial Matching & Map Clustering**: `find_nearby_surplus_listings` queries PostGIS `geography(Point, 4326)` GiST indexes (`ST_DWithin`) ordered by urgency (`<= 2h` first), rendered with MapLibre GL native GeoJSON clustering (`clusterRadius: 52`, `clusterMaxZoom: 14`) and a 3-tier tile style fallback (OpenFreeMap -> CARTO Vector -> CARTO Raster).
-- **Atomic Claim Concurrency**: `claim_surplus_listing` (`SECURITY DEFINER`) locks the target listing with `SELECT ... FOR UPDATE`, verifies `status IN ('available', 'urgent') AND safe_until > now()`, and is backed by partial unique index `claims_one_active_per_listing_idx` so concurrent claims resolve deterministically (`200 OK` + `409 Conflict`).
-- **Handover & Geofenced Proof of Delivery (POD)**: Couriers complete a 3-point food safety checklist and QR scan (`jsQR` + manual fallback), then upload POD photos verified server-side within `<= 250 m` using PostGIS `ST_Distance` (`confirm_claim_delivery`).
-- **Optional AI Intake, Routing & ESG Reports**: `/api/ai/analyze-food` uses Gemini Vision with a deterministic local heuristic fallback; `/api/route-eta` caches OSRM driving geometry for 120 seconds and falls back to Haversine road-factor estimation (`1.3x`); donors export transaction-backed ESG PDF certificates via `jsPDF`.
-- **Automated Demo Hygiene**: A 4-hour Vercel Cron (`0 */4 * * *`) calls `/api/cron/reseed-demo` (guarded by SHA-256 + `crypto.timingSafeEqual` on `CRON_SECRET`) to execute `reseed_demo_corridor_listings()` via `service_role`.
-
----
-
-## System Architecture
+- **Geospatial surplus feed & clustered map:** PostGIS `ST_DWithin` queries (`find_nearby_surplus_listings`) prioritize items with `<= 2h` left, paired with MapLibre GL GeoJSON clustering (`clusterRadius: 52`) and a 3-tier vector/raster tile fallback.
+- **Atomic claims & expiry hard-locks:** `claim_surplus_listing` locks the target row with `SELECT ... FOR UPDATE` and a partial unique index (`claims_one_active_per_listing_idx`), while trigger `guard_surplus_listing_update()` prevents expired or closed batches from being revived.
+- **Courier handover & geofenced POD:** Couriers verify a 3-point food safety checklist, scan QR codes (`jsQR` + manual fallback), follow OSRM road-ETA polylines, and submit Proof of Delivery verified server-side within `<= 250 m` via PostGIS `ST_Distance`.
+- **AI intake, ESG PDFs & zero-PII audit trail:** Optional Gemini Vision photo-to-listing intake (with local heuristic fallback), client-side `jsPDF` ESG certificates, and append-only `audit_logs` under `FORCE ROW LEVEL SECURITY` (`admin`-only reads).
 
 ```mermaid
-flowchart TB
-  subgraph Client["Next.js 15 + React 19 PWA"]
-    UI["Landing, /rescue, /impact, /engineering, /demo, /dashboard"]
-    Map["MapLibre GL (GeoJSON Clustering + OSRM Polylines)"]
-    Alerts["Supabase Realtime Urgent Alerts + wa.me Links"]
-    Scanner["WebRTC / jsQR Scanner + GPS POD Capture"]
-    PDF["Client-Side jsPDF ESG Certificate Generator"]
-  end
-
-  subgraph Edge["Next.js 15 App Router & Security Layer"]
-    Headers["Strict CSP (no unsafe-eval) + HSTS + X-Frame-Options: DENY"]
-    Guards["Separate Page Guards (redirect) vs API Guards (JSON 401/403)"]
-    Validation["Jitless Zod v4 (src/lib/zod.ts) + Sliding-Window Rate Limiter"]
-    Logger["PII-Redacted Structured JSON Logger"]
-    APIs["Route Handlers (/api/listings, /claims, /ai, /route-eta, /health, /admin/audit-logs)"]
-    Cron["Vercel Cron 4h (/api/cron/reseed-demo)"]
-    Sim["/api/engineering/simulate-concurrency (FOR UPDATE Probe)"]
-  end
-
-  subgraph External["External APIs (Graceful Fallbacks)"]
-    Gemini["Gemini Vision AI -> Local Heuristic Fallback"]
-    OSRM["OSRM Driving ETA (120s Cache) -> Haversine Fallback"]
-    Geo["Photon / Nominatim Geocoding"]
-  end
-
-  subgraph Data["Supabase PostgreSQL + PostGIS + Storage (Migrations 001-008)"]
-    PostGIS["PostGIS GiST Geography (ST_DWithin + <= 250m POD Geofence)"]
-    RPCs["SECURITY DEFINER FOR UPDATE RPCs"]
-    Audit["Append-Only audit_logs (FORCE RLS Admin-Only + Triggers)"]
-    Storage["Supabase Storage listing-images (Magic-Byte <= 5MB + UUID Paths)"]
-  end
-
-  Client -->|HTTPS| Headers --> Guards --> Validation --> APIs
-  Validation --> Sim
-  APIs --> Logger
-  APIs --> Gemini
-  APIs --> OSRM
-  APIs --> Geo
-  APIs --> PostGIS
-  APIs --> RPCs
-  APIs --> Audit
-  APIs --> Storage
-  Sim -->|Isolated Scratch Table| RPCs
-  Cron -->|TimingSafeEqual Bearer| PostGIS
-  RPCs -->|Triggers| Audit
-  PostGIS -->|postgres_changes| Alerts
+flowchart LR
+    U["Web & Mobile PWA<br/>Next.js 15 + MapLibre GL"] -->|"HTTPS + Strict CSP"| API["App Router API<br/>Jitless Zod v4 + Rate Limits"]
+    API -->|"FOR UPDATE RPCs + PostGIS"| DB[("Supabase PostgreSQL<br/>Migrations 001-008 + FORCE RLS")]
+    API -->|"Fallback-safe"| EXT["Gemini Vision · OSRM · Photon"]
 ```
 
----
-
-## Architecture Decisions & Trade-offs
-
-| Decision                                                   | Rationale                                                                                                                                                | Trade-off                                                                                                                                                                        |
-| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Database-enforced FSM & `SELECT ... FOR UPDATE` RPCs**   | Prevents race conditions (double claims) and expired-food pickups even if multiple requests hit serverless instances concurrently.                       | Business transition rules live partly in PL/pgSQL migrations (`001`–`008`), requiring careful migration versioning alongside TypeScript domain code.                             |
-| **Strict CSP without `'unsafe-eval'` + Jitless Zod v4**    | Eliminates eval-based script execution vectors while keeping Zod v4 runtime validation functional via `z.config({ jitless: true })` in `src/lib/zod.ts`. | Every schema module must import `z` from `@/lib/zod` instead of directly from `zod`, and jitless parsing is slightly slower than JIT compilation (negligible for HTTP payloads). |
-| **Next.js App Router monolith over separate API server**   | Keeps UI, SSR, auth cookie middleware, and API handlers in one TypeScript repo with zero cross-origin CORS overhead on Vercel.                           | Serverless function cold starts and in-memory caches (rate-limit windows, OSRM 120s cache) do not share state across concurrent Vercel lambda instances.                         |
-| **Deterministic fallbacks for Supabase, Gemini, and OSRM** | Keeps `/`, `/rescue`, `/impact`, `/demo`, and CI Playwright suites functional without external API keys or live third-party uptime.                      | Heuristic food estimates and Haversine ETAs are approximations compared to live vision inference and road-graph routing.                                                         |
-| **Append-only `audit_logs` via PostgreSQL triggers**       | Captures listing, claim, verification, and reseed events automatically with zero PII even when invoked through RPCs.                                     | Adds minor write latency on transactional mutations and requires `FORCE ROW LEVEL SECURITY` admin-only read policies to keep operational logs isolated.                          |
+Full architecture diagrams, migration contracts (`001`–`008`), security controls, and trade-offs live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-## Known Limitations
+## Problems I ran into
 
-- **In-memory rate limiting & OSRM cache**: `src/lib/security/rate-limit.ts` and the 120-second OSRM ETA cache store state in process memory. Under high-concurrency multi-instance serverless scaling, they should be backed by a distributed store such as Upstash Redis.
-- **Client-supplied GPS coordinates for POD**: PostGIS verifies that submitted POD coordinates fall within `<= 250 m` of the recipient's registered address, but browsers cannot cryptographically attest against spoofed device GPS.
-- **Public OSRM & Photon endpoints**: The default routing and geocoding integrations query public community instances; production traffic at scale should self-host OSRM/Photon or use a commercial routing SLA.
-- **No external malware scanning on uploads**: Uploaded images are checked for magic bytes (`JPEG`/`PNG`/`WebP`), MIME type, `5 MB` cap, and UUID path isolation, without an antivirus scanning pipeline.
-- **Demo data auto-reset**: Demo corridor listings are periodically cleaned and reseeded every 4 hours by the scheduled cron job.
+- **Strict CSP vs. Zod v4 JIT compilation:** Turning off `'unsafe-eval'` in `Content-Security-Policy` caused Zod v4 to throw runtime `securitypolicyviolation` errors because its default compiler uses `new Function()`. Centralizing all schema imports through `src/lib/zod.ts` with `z.config({ jitless: true })` eliminated every CSP violation across all routes.
+- **Double-claim races & expired-food edits:** Under concurrent clicks on an urgent batch, plain `UPDATE` queries let two recipients claim the same listing. Moving claim creation and courier/pickup/delivery transitions into `SELECT ... FOR UPDATE` `SECURITY DEFINER` RPCs backed by `claims_one_active_per_listing_idx` guarantees deterministic `200 OK` vs. `409 Conflict` outcomes.
+- **SSR hydration skeleton lock & timezone drift:** When `/rescue` mounted in the browser while `/api/listings/nearby` was slow, TanStack Query briefly masked server-rendered listings behind a loading skeleton, and `Intl` formatters differed between UTC SSR and `Asia/Jakarta` clients. Hydrating `initialData` directly from SSR and pinning `timeZone: "Asia/Jakarta"` fixed both.
 
 ---
 
-## Security & Quality Summary
+## Known limitations
 
-| Area                         | Control / Verification                                                                                                                                                        | Result                                                                                    |
-| :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| **Unit Tests**               | Expiry FSM, CO2e math, handover FSM, POD geofence, OSRM ETA, AI fallback, WhatsApp, ESG PDF `%PDF-`, cron guard, PII redaction, health                                        | **106 passing Vitest tests** (`17` files)                                                 |
-| **E2E, CSP & Accessibility** | Critical flows, mobile/tablet overflow checks (`390x844`, `768x1024`), zero `securitypolicyviolation` events, `@axe-core/playwright` WCAG 2.1 AA                              | **27 passing Playwright tests** (`15` E2E + `12` WCAG, **0 critical/serious violations**) |
-| **Row Level Security**       | `ENABLE` + `FORCE ROW LEVEL SECURITY` across `profiles`, `surplus_listings`, `claims`, `impact_events`, and `audit_logs`; no direct client mutations on `claims`/`audit_logs` | Verified in migrations `001`–`008`                                                        |
-| **Auth & Cron Separation**   | Page guards redirect (`requirePageUser`); API guards return JSON `401`/`403` (`requireApiUser`); cron uses SHA-256 + `crypto.timingSafeEqual`                                 | Unit & E2E verified                                                                       |
-| **PII-Redacted Logging**     | `src/lib/observability/logger.ts` strips tokens, JWTs, emails, phone numbers, and street addresses from structured logs                                                       | Unit verified                                                                             |
-| **Dependency Audit**         | `npm audit --omit=dev`                                                                                                                                                        | **0 production vulnerabilities**                                                          |
+- **In-memory rate limits & route cache:** Sliding-window rate-limit buckets (`src/lib/security/rate-limit.ts`) and the 120-second OSRM cache live in serverless instance memory; multi-region horizontal scaling needs Upstash Redis.
+- **Device-supplied POD coordinates:** PostGIS checks that submitted POD coordinates fall within `<= 250 m` of the recipient's registered pin, but web browsers cannot cryptographically attest against spoofed device GPS.
+- **Public OSRM & Photon endpoints:** Default routing and geocoding hit public community instances; production scale should point to self-hosted OSRM/Photon or a commercial routing SLA.
+- **4-hour demo corridor reset:** A scheduled job (`vercel.json`) cleans junk test listings and refreshes canonical corridor listings every 4 hours.
 
 ---
 
-## Tech Stack
+## Tests & CI
 
-| Layer                      | Technologies                                                                            |
-| :------------------------- | :-------------------------------------------------------------------------------------- |
-| **Framework & Language**   | Next.js 15 (App Router), React 19, TypeScript (`strict: true`)                          |
-| **UI & Styling**           | Tailwind CSS, Radix UI primitives, Framer Motion, Lucide Icons                          |
-| **Maps, Routing & Charts** | MapLibre GL JS, OSRM, Photon / Nominatim, Recharts                                      |
-| **AI, QR & PDF**           | Google Gemini Vision API (heuristic fallback), `jsqr` + WebRTC, `qrcode.react`, `jspdf` |
-| **Backend & Geospatial**   | Supabase (PostgreSQL + PostGIS + Auth + Realtime + Storage + `FORCE RLS` + SQL RPCs)    |
-| **State & Validation**     | TanStack Query v5, React Hook Form, Zod v4 (`jitless: true`)                            |
-| **Testing & CI**           | Vitest, Playwright, `@axe-core/playwright`, ESLint 9, Prettier, GitHub Actions, Vercel  |
+GitHub Actions runs lint, strict TypeScript, unit tests, Prettier format check, production build, and Playwright E2E + WCAG 2.1 AA audits on every push: [`ci.yml`](.github/workflows/ci.yml).
+
+| Suite                                   | Coverage                                                                                                                                                              |        Count         |
+| :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------: |
+| **Unit & API (Vitest)**                 | Expiry FSM, CO2e math, handover FSM, POD geofence, OSRM ETA, AI fallback, WhatsApp, ESG PDF `%PDF-`, cron guard, rate-limit eviction, PII redaction                   | **108** (`17` files) |
+| **E2E, CSP & WCAG 2.1 AA (Playwright)** | Critical public/auth flows, zero horizontal overflow (`390x844`, `768x1024`), zero `securitypolicyviolation` events, `@axe-core/playwright` across 11 routes + modals |  **28** (`2` specs)  |
 
 ---
 
-## Local Setup & Migrations
+## Run locally
 
-### 1. Install dependencies & configure env
+**Requirements:** Node.js `22+`.
 
 ```bash
 git clone https://github.com/aldxynnn/panganrescue.git
 cd panganrescue
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
-> **Demo Fallback Mode:** Leaving `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` blank runs public routes (`/`, `/rescue`, `/impact`, `/engineering`, `/demo`, `/api/listings/nearby`, `/api/impact`, `/api/health`) on synthetic Jabodetabek/Bandung corridor data, while `/dashboard` redirects to `/login` and protected APIs return JSON `401`.
-
-### 2. Apply Supabase SQL migrations (`001`–`008`)
-
-Run migrations in order via Supabase CLI (`supabase db push`) or SQL Editor, then optionally load `supabase/seed.sql`:
-
-1. [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql) — PostGIS, core tables, GiST & partial unique indexes, `claim_surplus_listing`
-2. [`supabase/migrations/002_handover_and_storage.sql`](./supabase/migrations/002_handover_and_storage.sql) — `listing-images` bucket RLS, courier/pickup/delivery/cancel RPCs
-3. [`supabase/migrations/003_geospatial_matching_and_impact.sql`](./supabase/migrations/003_geospatial_matching_and_impact.sql) — `find_nearby_surplus_listings`, `get_public_impact_summary`, Realtime publication
-4. [`supabase/migrations/004_rls_hardening.sql`](./supabase/migrations/004_rls_hardening.sql) — Non-recursive RLS helpers, direct `claims` mutation lock, expiry trigger guard, PII isolation
-5. [`supabase/migrations/005_auto_reseed_demo.sql`](./supabase/migrations/005_auto_reseed_demo.sql) — `service_role`-only `reseed_demo_corridor_listings()`
-6. [`supabase/migrations/006_profile_signup_location.sql`](./supabase/migrations/006_profile_signup_location.sql) — Persists signup PostGIS coordinates in `handle_new_user()`
-7. [`supabase/migrations/007_pod_geofence.sql`](./supabase/migrations/007_pod_geofence.sql) — POD geofence columns, storage RLS, server-authoritative `<= 250 m` `confirm_claim_delivery()`
-8. [`supabase/migrations/008_audit_logs_and_showcase.sql`](./supabase/migrations/008_audit_logs_and_showcase.sql) — Append-only `audit_logs` (`FORCE RLS`), triggers, health telemetry & isolated concurrency probe RPCs
-9. [`supabase/seed.sql`](./supabase/seed.sql) — Corridor seed dataset
-
-### 3. Start local dev server
+Leave `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` empty to run public routes (`/`, `/rescue`, `/impact`, `/engineering`, `/demo`, `/api/health`) on deterministic demo data, or supply Supabase credentials and apply `supabase/migrations/001`–`008` + `supabase/seed.sql` for live mode.
 
 ```bash
-npm run dev
+npm run dev       # http://localhost:3000
+npm run lint && npm run typecheck && npm run test && npm run format:check && npm run build && npm run test:e2e
 ```
 
 ---
 
-## Verification Commands
-
-```bash
-npm run lint                # ESLint 9 (--max-warnings=0)
-npx tsc --noEmit            # Strict TypeScript check
-npm run test                # 106 Vitest unit tests (17 files)
-npm run format:check        # Prettier formatting check
-npm run build               # Next.js 15 production build
-npm run test:e2e            # 27 Playwright E2E, CSP & WCAG 2.1 AA tests
-npm audit --omit=dev        # Production dependency audit
-```
-
----
-
-## Documentation & License
-
-- Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
-- Security Policy: [`SECURITY.md`](./SECURITY.md)
-- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
-- Contributing: [`CONTRIBUTING.md`](./CONTRIBUTING.md)
-- License: [`LICENSE`](./LICENSE) (MIT)
+Built by [Aldiyanto](https://github.com/aldxynnn) · [MIT License](./LICENSE) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)

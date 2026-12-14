@@ -19,7 +19,7 @@ PanganRescue is a real-time food surplus rescue and redistribution platform serv
 - **AI, QR & Reporting:** Google Gemini Vision API (deterministic heuristic fallback), `jsqr` + WebRTC camera modal, `qrcode.react`, `jspdf` ESG/CSR PDF certificates
 - **Backend & Geospatial:** Supabase (PostgreSQL + **PostGIS** `geography(Point, 4326)` GiST indexes + Supabase Auth + Realtime + Storage + `FORCE RLS` + SQL RPCs)
 - **Client State & Validation:** TanStack Query v5, React Hook Form, Zod v4 configured with `jitless: true` (`src/lib/zod.ts`)
-- **Quality & DevOps:** Vitest (`106` unit tests / `17` files), Playwright (`27` E2E, CSP, and `@axe-core/playwright` WCAG 2.1 AA tests), ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
+- **Quality & DevOps:** Vitest (`108` unit tests / `17` files), Playwright (`28` E2E, CSP, and `@axe-core/playwright` WCAG 2.1 AA tests), ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
 
 ## 3. Repository Structure
 
@@ -29,7 +29,9 @@ panganrescue/
 │   ├── ISSUE_TEMPLATE/             # Structured bug report template
 │   ├── PULL_REQUEST_TEMPLATE.md    # PR checklist aligned with CI gate
 │   └── workflows/ci.yml            # Lint, typecheck, unit test, format, build, E2E + a11y
-├── docs/screenshots/               # High-DPI Playwright product screenshots
+├── docs/
+│   ├── ARCHITECTURE.md             # System architecture, migrations, and security model
+│   └── screenshots/                # High-DPI Playwright product screenshots
 ├── public/                         # PWA manifest, icons, service worker, static assets
 ├── supabase/
 │   ├── migrations/                 # Ordered SQL migrations (001 through 008)
@@ -53,12 +55,11 @@ panganrescue/
 │   ├── services/                   # Data-access & mutation service layer
 │   └── types/                      # Supabase & domain TypeScript types
 ├── tests/
-│   ├── unit/                       # 17 Vitest suites (106 tests)
+│   ├── unit/                       # 17 Vitest suites (108 tests)
 │   └── e2e/                        # Playwright critical flows, CSP, axe-core WCAG 2.1 AA, screenshot suite
-├── ARCHITECTURE.md
 ├── CHANGELOG.md
 ├── SECURITY.md
-├── vercel.json                     # 4-hour Vercel Cron schedule for /api/cron/reseed-demo
+├── vercel.json                     # 4-hour Vercel Schedules config for /api/cron/reseed-demo
 └── README.md
 ```
 
