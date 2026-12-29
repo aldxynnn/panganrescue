@@ -210,6 +210,13 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Cikini");
     await page.getByRole("button", { name: /Sampai tujuan/i }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("24");
+    const stages = page.getByRole("group", { name: "Tahap penyaluran" });
+    await stages.getByRole("button", { name: "Berikutnya" }).click();
+    await expect(page.locator("main h1")).toContainText("Setiap porsi");
+    await stages.getByRole("button", { name: "Sebelumnya" }).click();
+    await expect(page.locator("main h1")).toContainText("24");
+    await page.keyboard.press("ArrowRight");
+    await expect(stages.getByRole("button", { name: /Dari dapur/ })).toBeFocused();
     // Public navigation should only lead to product pages.
     const footer = page.getByTestId("public-footer");
     await expect(footer).toBeVisible();
@@ -236,6 +243,9 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     const errors = await setupDeterministicPage(page);
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator(".pr-arrows")).toBeHidden();
+    await page.getByRole("button", { name: /Di perjalanan/i }).click();
+    await expect(page.locator("main h1")).toContainText("Cikini");
     await page.locator('header button[aria-controls="site-navigation"]').click();
     await expect(page.locator("#site-navigation")).toBeVisible();
     await expect(

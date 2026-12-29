@@ -169,7 +169,22 @@ export function LandingContent({
               </Link>
             </div>
           </div>
-          <div className="pr-steps">
+          <div
+            className="pr-steps"
+            role="group"
+            aria-label={id ? "Tahap penyaluran" : "Delivery stages"}
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              const next =
+                (scene + (event.key === "ArrowRight" ? 1 : story.length - 1)) % story.length;
+              setScene(next);
+              event.currentTarget
+                .querySelectorAll<HTMLButtonElement>(":scope > button")
+                [next]?.focus();
+            }}
+          >
             {story.map((slide, i) => (
               <button type="button" key={i} aria-pressed={scene === i} onClick={() => setScene(i)}>
                 <i>0{i + 1}</i>
