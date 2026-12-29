@@ -1,7 +1,17 @@
 -- PanganRescue Realistic Indonesian Seed Dataset (Jakarta / Tangerang / Bandung)
--- Idempotent seed intended for local & staging Supabase environments.
+-- Use only with an isolated demo database. Existing users keep their passwords.
+-- Set panganrescue.demo_password in this session to opt into shared demo logins.
 
 begin;
+
+-- Without an explicit demo password, each new account gets an independent random password.
+create or replace function pg_temp.demo_password_hash()
+returns text language sql volatile as $hash$
+  select crypt(
+    coalesce(nullif(current_setting('panganrescue.demo_password', true), ''), encode(gen_random_bytes(24), 'hex')),
+    gen_salt('bf')
+  );
+$hash$;
 
 -- =============================================================================
 -- 1. SEED AUTH USERS (required by profiles.id FK -> auth.users.id)
@@ -35,7 +45,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'kitchen@aryadutamenteng.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -56,7 +66,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'ops@bragapermai.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -77,7 +87,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'fresh@pasarsegarbsd.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -98,7 +108,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'dapur@senopatikatering.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -120,7 +130,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'koordinator@nasimalamjakarta.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -141,7 +151,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'tim@pedulialunalunbandung.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -162,7 +172,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'pengurus@pantikasihbunda.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -183,7 +193,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'distribusi@bankpangancisadane.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -205,7 +215,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'rizky.courier@panganrescue.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -226,7 +236,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'dina.courier@panganrescue.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',
@@ -247,7 +257,7 @@ insert into auth.users (
     'authenticated',
     'authenticated',
     'ops.admin@panganrescue.example.id',
-    crypt('PanganDemo2026!', gen_salt('bf')),
+    pg_temp.demo_password_hash(),
     now(),
     '',
     '',

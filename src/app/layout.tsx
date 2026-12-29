@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/app-providers";
 import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
+import "./design.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -19,19 +20,13 @@ const newsreader = Newsreader({
   display: "swap",
 });
 
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
-    default: "PanganRescue — Real-Time Food Surplus Rescue Network",
+    default: "PanganRescue — Setiap porsi punya tujuan",
     template: "%s | PanganRescue",
   },
   description:
-    "Time-critical civic-tech food surplus rescue and redistribution network connecting hospitality donors, street-outreach volunteers, and food banks across Indonesia.",
+    "Salurkan makanan berlebih dari dapur ke komunitas terdekat dan pantau sampai diterima.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -49,8 +44,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAFAF7" },
-    { media: "(prefers-color-scheme: dark)", color: "#111513" },
+    { media: "(prefers-color-scheme: light)", color: "#FAF9F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#102119" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -62,10 +57,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       lang={initialLocale}
-      className={`${plusJakartaSans.variable} ${newsreader.variable} ${jetBrainsMono.variable}`}
+      className={`${plusJakartaSans.variable} ${newsreader.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-svh overflow-x-clip bg-canvas font-sans text-ink-primary antialiased">
+      <body
+        id="top"
+        className="min-h-svh overflow-x-clip bg-canvas font-sans text-ink-primary antialiased"
+      >
         <AppProviders initialLocale={initialLocale}>{children}</AppProviders>
       </body>
     </html>

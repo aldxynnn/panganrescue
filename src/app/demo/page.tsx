@@ -6,6 +6,7 @@ import { PublicHeader } from "@/components/features/layout/public-header";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   title: "Interactive Field Sandbox",
   description:
     "Explore PanganRescue AI Photo-to-Listing, WhatsApp coordination, QR scanner + Geofenced POD, OSRM ETA routing, and ESG PDF certificates.",

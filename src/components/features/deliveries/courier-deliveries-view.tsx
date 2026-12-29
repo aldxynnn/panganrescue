@@ -470,7 +470,7 @@ export function CourierDeliveriesView({
       </div>
 
       {/* Realtime Urgent Surplus Opt-In Alert Toggle */}
-      <UrgentSurplusAlertControl rescueHref="/dashboard/rescue" />
+      <UrgentSurplusAlertControl compact rescueHref="/dashboard/rescue" />
 
       {transitionError ? (
         <div
@@ -500,10 +500,7 @@ export function CourierDeliveriesView({
             onRetry={() => void myDeliveriesQuery.refetch()}
           />
         ) : activeDeliveries.length === 0 ? (
-          <ActionableEmptyState
-            title={dict.deliveries.activeEmptyTitle}
-            description={dict.deliveries.activeEmptyDesc}
-          />
+          <p className="text-sm text-ink-secondary">{dict.deliveries.activeEmptyTitle}</p>
         ) : (
           <div className="space-y-4">
             {activeDeliveries.map((claim) => {
@@ -569,7 +566,7 @@ export function CourierDeliveriesView({
                 : null;
 
               return (
-                <Card key={claim.id} className="min-w-0 border-brand/30">
+                <Card key={claim.id} className="pr-job min-w-0 border-brand/30">
                   <CardHeader className="border-b border-border pb-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">

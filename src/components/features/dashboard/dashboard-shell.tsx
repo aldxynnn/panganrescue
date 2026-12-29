@@ -12,8 +12,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { PanganRescueLogo, PanganRescueMark } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
 import { ThemeToggle } from "@/components/features/layout/theme-toggle";
@@ -182,29 +183,57 @@ function isRouteActive(pathname: string, item: NavItem): boolean {
 }
 
 interface DashboardShellProps {
+  userId: string;
   profile: ProfileRow | null;
   email: string | null;
   children: ReactNode;
 }
 
-export function DashboardShell({ profile, email, children }: DashboardShellProps) {
+export function DashboardShell({ userId, profile, email, children }: DashboardShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { dict } = useI18n();
+  const queryClient = useQueryClient();
+  const [signOutState, setSignOutState] = useState<"idle" | "pending" | "error">("idle");
+  const { dict, locale } = useI18n();
   const role: UserRole = profile?.role ?? "recipient";
   const { sidebar, mobile } = getNavItemsForRole(profile?.role, dict);
 
+  useEffect(() => {
+    // Dashboard queries and Next's route cache must not survive a change of account.
+    const {
+      data: { subscription },
+    } = createBrowserSupabaseClient().auth.onAuthStateChange((event, session) => {
+      if (
+        event === "SIGNED_OUT" ||
+        (event === "SIGNED_IN" && session && session.user.id !== userId)
+      ) {
+        queryClient.clear();
+        window.location.replace(event === "SIGNED_OUT" ? "/login" : "/dashboard");
+      }
+    });
+    const recheckSession = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", recheckSession);
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("pageshow", recheckSession);
+    };
+  }, [queryClient, userId]);
+
   async function handleSignOut() {
-    const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    setSignOutState("pending");
+    try {
+      const { error } = await createBrowserSupabaseClient().auth.signOut();
+      if (error) setSignOutState("error");
+    } catch {
+      setSignOutState("error");
+    }
   }
 
   return (
-    <div className="min-h-svh w-full max-w-full overflow-x-clip bg-canvas text-ink-primary lg:flex">
+    <div className="pr-shell min-h-svh w-full max-w-full overflow-x-clip bg-canvas text-ink-primary lg:flex">
       {/* Desktop Slim Sidebar (240px) */}
-      <aside className="hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
+      <aside className="pr-sidebar pr-inverse hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
           <Link href="/" className="min-w-0">
             <PanganRescueLogo size="sm" />
@@ -237,6 +266,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
             const active = isRouteActive(pathname, item);
             return (
               <Link
+                aria-current={active ? "page" : undefined}
                 key={item.href}
                 href={item.href}
                 className={cn(
@@ -258,6 +288,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
             type="button"
             variant="ghost"
             className="w-full justify-start text-ink-secondary"
+            disabled={signOutState === "pending"}
             onClick={handleSignOut}
           >
             <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -269,7 +300,11 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
       {/* Main Operational Canvas */}
       <div className="flex min-w-0 max-w-full flex-1 flex-col pb-20 lg:pb-0">
         <header className="flex h-16 min-w-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 sm:px-6">
-          <Link href="/" className="flex min-w-0 items-center gap-2 lg:hidden">
+          <Link
+            href="/"
+            aria-label="PanganRescue"
+            className="flex min-w-0 items-center gap-2 lg:hidden"
+          >
             <PanganRescueMark size="sm" />
             <span className="truncate text-sm font-bold tracking-tight text-ink-primary">
               PanganRescue
@@ -281,9 +316,39 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span className="truncate">{dict.nav.consoleBanner}</span>
+            <span className="truncate">
+              {dict.common.roles[role]} /{" "}
+              {sidebar.find((item) => isRouteActive(pathname, item))?.label}
+            </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {role === "admin" && (
+              <details
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                }}
+                className="lg:hidden"
+              >
+                <summary className="cursor-pointer list-none p-2 text-sm font-bold">
+                  {locale === "id" ? "Menu" : "More"}
+                </summary>
+                <nav className="absolute z-40 top-14 right-4 bg-surface border border-border shadow-md rounded-lg p-3">
+                  {sidebar.map((item) => (
+                    <Link
+                      key={item.href}
+                      className="flex items-center gap-2 text-sm py-3 px-2"
+                      href={item.href}
+                      onClick={(e) => {
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                      }}
+                    >
+                      <item.icon size={16} />
+                      {item.label}
+                    </Link>
+                  ))}
+                </nav>
+              </details>
+            )}
             <ThemeToggle />
             <LanguageToggle />
             <span className="hidden max-w-[180px] truncate font-mono text-xs text-ink-secondary md:inline-block">
@@ -295,14 +360,25 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
               size="icon"
               className="lg:hidden"
               aria-label={dict.nav.signOut}
+              disabled={signOutState === "pending"}
               onClick={handleSignOut}
             >
               <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>
           </div>
         </header>
+        {signOutState === "error" && (
+          <p
+            className="bg-status-criticalTint text-status-criticalInk p-3 text-center text-sm"
+            role="alert"
+          >
+            {locale === "id"
+              ? "Belum berhasil keluar. Periksa koneksi dan coba lagi."
+              : "Could not sign out. Check your connection and try again."}
+          </p>
+        )}
 
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-clip p-4 sm:p-6">
+        <main className="pr-work mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-clip p-4 sm:p-6">
           {children}
         </main>
       </div>
@@ -310,7 +386,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
       {/* Mobile Fixed Bottom Navigation (Max 4 items, >=44px touch targets) */}
       <nav
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 grid w-full max-w-full border-t border-border bg-surface lg:hidden",
+          "pr-bottom fixed inset-x-0 bottom-0 z-30 grid w-full max-w-full border-t border-border bg-surface lg:hidden",
           mobile.length === 3 ? "grid-cols-3" : "grid-cols-4",
         )}
         aria-label={dict.nav.mobileNavAria}
@@ -320,6 +396,7 @@ export function DashboardShell({ profile, email, children }: DashboardShellProps
           const active = isRouteActive(pathname, item);
           return (
             <Link
+              aria-current={active ? "page" : undefined}
               key={item.href}
               href={item.href}
               className={cn(

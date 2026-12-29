@@ -202,10 +202,7 @@ export interface Dictionary {
   auth: {
     backToFeed: string;
     setupTitle: string;
-    setupDescPrefix: string;
-    setupDescMiddle: string;
-    setupDescSuffix: string;
-    setupDescEnd: string;
+    setupDescription: string;
     loginBadge: string;
     loginTitle: string;
     loginSubtitle: string;
@@ -717,18 +714,14 @@ export interface Dictionary {
   };
   footer: {
     mission: string;
-    quickNavTitle: string;
-    quickNavAria: string;
-    home: string;
-    docsTitle: string;
-    githubRepo: string;
-    architectureDoc: string;
-    securityDoc: string;
-    legalTitle: string;
+    explore: string;
+    howItWorks: string;
+    impact: string;
+    help: string;
+    recover: string;
     privacyPolicy: string;
     termsOfUse: string;
-    copyright: string;
-    corridorBadge: string;
+    backToTop: string;
   };
   privacy: {
     eyebrow: string;
@@ -736,6 +729,7 @@ export interface Dictionary {
     subtitle: string;
     backHome: string;
     sections: readonly {
+      id: string;
       title: string;
       body: string;
     }[];

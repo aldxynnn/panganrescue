@@ -8,7 +8,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const { user, profile } = await requirePageUser("/login");
 
   return (
-    <DashboardShell profile={profile} email={user.email ?? null}>
+    <DashboardShell userId={user.id} profile={profile} email={user.email ?? null}>
       {children}
     </DashboardShell>
   );

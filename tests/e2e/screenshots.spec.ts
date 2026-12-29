@@ -38,6 +38,7 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
 
     // 2. Rescue Map Desktop (1440x900 @ 2x with real OpenFreeMap/CARTO tiles & active marker clustering)
     await desktopPage.goto("/rescue", { waitUntil: "domcontentloaded" });
+    await desktopPage.getByTestId("mobile-view-toggle").getByRole("button").last().click();
     await expect(
       desktopPage.locator('[data-testid="rescue-map-region"] canvas').first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -100,6 +101,7 @@ test.describe("Portfolio Product Screenshots (Real Map Tiles)", () => {
     });
     const mobilePage = await mobileCtx.newPage();
     await mobilePage.goto("/rescue", { waitUntil: "domcontentloaded" });
+    await mobilePage.getByTestId("mobile-view-toggle").getByRole("button").last().click();
     await expect(
       mobilePage.locator('[data-testid="rescue-map-region"] canvas').first(),
     ).toBeVisible({ timeout: 20_000 });

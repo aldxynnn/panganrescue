@@ -171,7 +171,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Salurkan surplus pangan layak sebelum batas waktu habis/i,
+        name: /Setiap porsi punya tujuan/i,
       }),
     ).toBeVisible();
 
@@ -185,7 +185,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       await expect(card).toBeVisible();
     }
 
-    const rescueCta = page.getByRole("link", { name: /Buka Peta Penyelamatan/i }).first();
+    const rescueCta = page.getByRole("link", { name: /Lihat semua makanan/i }).first();
     const impactCta = page.getByRole("link", { name: /Lihat Laporan Dampak/i }).first();
     await expect(rescueCta).toHaveAttribute("href", "/rescue");
     await expect(impactCta).toHaveAttribute("href", "/impact");
@@ -194,22 +194,62 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(mapRegion).toHaveAttribute("data-clustered", "true");
     await expect(mapRegion.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
 
-    await expect(page.getByText("3 mendesak aktif")).toBeVisible();
+    await expect(page.getByText(/3 mendesak aktif/i)).toBeVisible();
     await expect(page.getByText("Nasi Box Banquet & Ayam Panggang Menteng").first()).toBeVisible();
 
     // Corridor tab filters live MapLibre preview smoothly (including Bandung)
     await page.getByRole("button", { name: "Bandung", exact: true }).click();
     await expect(page.getByText("Roti Tawar Gandum & Croissant Sore Braga").first()).toBeVisible();
 
-    // Public Footer with GitHub, docs, and privacy links
+    await expect(
+      page.locator('a[href^="/rescue?city=bandung&radius=25&listing="]').first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "2 paket", exact: true }).click();
+    await expect(page.locator("#jejak h3")).toContainText("24");
+    await page.getByRole("button", { name: /Di perjalanan/i }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Cikini");
+    await page.getByRole("button", { name: /Sampai tujuan/i }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("24");
+    // Public navigation should only lead to product pages.
     const footer = page.getByTestId("public-footer");
     await expect(footer).toBeVisible();
-    await expect(footer.getByRole("link", { name: /Repositori GitHub/i })).toBeVisible();
+    await expect(
+      page.locator('a[href*="github.com"], a[href="/engineering"], a[href="/demo"]'),
+    ).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: /Cara kerja/i })).toHaveAttribute(
+      "href",
+      "/#cara-kerja",
+    );
+    await expect(footer.getByRole("link", { name: /Syarat penggunaan/i })).toHaveAttribute(
+      "href",
+      "/privacy#terms",
+    );
     await expect(footer.getByRole("link", { name: /Kebijakan Privasi/i })).toHaveAttribute(
       "href",
       "/privacy",
     );
 
+    expect(errors).toEqual([]);
+  });
+
+  test("Mobile navigation and account help stay within the product", async ({ page }) => {
+    const errors = await setupDeterministicPage(page);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.locator('header button[aria-controls="site-navigation"]').click();
+    await expect(page.locator("#site-navigation")).toBeVisible();
+    await expect(
+      page.locator('a[href*="github.com"],a[href="/demo"],a[href="/engineering"]'),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    const footer = page.getByTestId("public-footer");
+    await footer.getByRole("link", { name: "Syarat penggunaan" }).click();
+    await expect(page).toHaveURL(/\/privacy#terms$/);
+    await expect(page.locator("#terms h2")).toBeInViewport();
+    await expect(page.locator("main")).not.toContainText(/GitHub|SECURITY\.md|PostGIS|PostgreSQL/i);
+    await footer.locator('a[href="#top"]').click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await expectNoHorizontalOverflow(page, "Privacy and terms (320px)");
     expect(errors).toEqual([]);
   });
 
@@ -232,7 +272,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Redistribute safe surplus food before the clock hits zero/i,
+        name: /Every portion has a purpose/i,
       }),
     ).toBeVisible();
     await expect(page.getByText("Portions Delivered").first()).toBeVisible();
@@ -242,21 +282,15 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
 
     // Persists across route navigation & reload
     await page.goto("/rescue", { waitUntil: "networkidle" });
-    await expect(
-      page.getByRole("heading", { level: 1, name: /Live Surplus Rescue Map/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Sharing table/i })).toBeVisible();
 
     await page.reload({ waitUntil: "networkidle" });
-    await expect(
-      page.getByRole("heading", { level: 1, name: /Live Surplus Rescue Map/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Sharing table/i })).toBeVisible();
     await expect(page.getByTestId("lang-en")).toHaveAttribute("aria-pressed", "true");
 
     // Switch back to ID
     await page.getByTestId("lang-id").click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: /Peta Penyelamatan Surplus Langsung/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Meja berbagi/i })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "id");
 
     expect(errors).toEqual([]);
@@ -268,7 +302,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     const errors = await setupDeterministicPage(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/rescue", { waitUntil: "domcontentloaded" });
-
+    await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
     const mapRegion = page.locator('[data-testid="rescue-map-region"]');
     await expect(mapRegion).toHaveAttribute("data-clustered", "true");
     const mapCanvas = mapRegion.locator("canvas").first();
@@ -300,6 +334,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       expect(mapBox.x).toBeLessThan(feedBox.x);
     }
 
+    await page.locator('[aria-controls="meal-filters"]').click();
     // Filter by Urgency -> Critical (< 2 jam tersisa)
     await page.locator("#rescueUrgencyFilter").click();
     await page.getByRole("option", { name: /Kritis/i }).click();
@@ -312,7 +347,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
 
     // Reset urgency and filter by Storage -> Frozen (Beku)
     await page.locator("#rescueUrgencyFilter").click();
-    await page.getByRole("option", { name: /Semua Jendela Aktif/i }).click();
+    await page.getByRole("option", { name: /Semua waktu/i }).click();
 
     await page.locator("#rescueStorageFilter").click();
     await page.getByRole("option", { name: /Beku/i }).click();
@@ -341,17 +376,14 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       page.getByRole("button", { name: "Nasi Box Banquet & Ayam Panggang Menteng" }),
     ).toBeVisible({ timeout: 2500 });
 
+    await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
     // Wait for client hydration (MapLibre client region mounts) while /api/listings/nearby is still held open
     await expect(page.locator('[data-testid="rescue-map-region"]')).toBeVisible({ timeout: 5000 });
 
     await page.getByTestId("lang-en").click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: /Live Surplus Rescue Map/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Sharing table/i })).toBeVisible();
     await page.getByTestId("lang-id").click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: /Peta Penyelamatan Surplus Langsung/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Meja berbagi/i })).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -364,8 +396,10 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await page.goto("/rescue", { waitUntil: "domcontentloaded" });
 
     const toggleGroup = page.getByTestId("mobile-view-toggle");
-    const mapToggle = toggleGroup.getByRole("button").nth(0);
-    const listToggle = toggleGroup.getByRole("button").nth(1);
+    const mapToggle = toggleGroup.getByRole("button").nth(1);
+    const listToggle = toggleGroup.getByRole("button").nth(0);
+    await expect(listToggle).toHaveAttribute("aria-pressed", "true");
+    await mapToggle.click();
 
     await expect(mapToggle).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
@@ -409,6 +443,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       ] as const) {
         await page.goto(route, { waitUntil: "domcontentloaded" });
         if (route === "/rescue") {
+          await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
           await expect(
             page.locator('[data-testid="rescue-map-region"] canvas').first(),
           ).toBeVisible({ timeout: 15_000 });
@@ -416,7 +451,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
             page,
             `${route} map (${viewport.width}x${viewport.height})`,
           );
-          await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
+          await page.getByTestId("mobile-view-toggle").getByRole("button").nth(0).click();
           await expectNoHorizontalOverflow(
             page,
             `${route} list (${viewport.width}x${viewport.height})`,
@@ -456,7 +491,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await expect(charts.first()).toBeVisible({ timeout: 10_000 });
     expect(await charts.count()).toBeGreaterThanOrEqual(2);
 
-    await expect(page.getByText(/Penyelamatan Terverifikasi Terbaru/i)).toBeVisible();
+    await expect(page.getByText(/Pengiriman terbaru/i)).toBeVisible();
     await expect(page.getByTestId("public-footer")).toBeVisible();
 
     const bodyText = await page.locator("main").innerText();
@@ -502,7 +537,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     for (const account of expectedAccounts) {
       await page.getByTestId(`demo-account-${account.role}`).click();
       await expect(emailInput).toHaveValue(account.email);
-      await expect(passwordInput).toHaveValue("PanganDemo2026!");
+      await expect(passwordInput).toHaveValue("playwright-fixture");
     }
 
     // Navigate to Forgot Password via login link
@@ -612,7 +647,8 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     const errors = await setupDeterministicPage(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/rescue", { waitUntil: "domcontentloaded" });
-
+    await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
+    await page.locator('[aria-controls="meal-filters"]').click();
     await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
       timeout: 15_000,
     });
@@ -708,7 +744,7 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
     await analyzeBtn.click();
 
     await expect(page.getByTestId("ai-analysis-result")).toBeVisible();
-    await expect(page.getByTestId("ai-analysis-mode-badge")).toContainText(/Heuristik/i);
+    await expect(page.getByTestId("ai-analysis-mode-badge")).toContainText(/Estimasi lokal/i);
 
     await page.getByTestId("ai-apply-result-btn").click();
     await expect(page.locator("#title")).toHaveValue("Paket Roti & Pastry Surplus Layak Konsumsi");
@@ -864,6 +900,8 @@ test.describe("PanganRescue Critical Public & Auth Flows", () => {
       expect(headers["content-security-policy"]).toContain("basemaps.cartocdn.com");
       expect(headers["content-security-policy"]).toContain("supabase.co");
 
+      if (route === "/rescue")
+        await page.getByTestId("mobile-view-toggle").getByRole("button").last().click();
       if (route === "/" || route === "/rescue") {
         await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
           timeout: 15_000,

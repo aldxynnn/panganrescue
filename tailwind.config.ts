@@ -42,12 +42,12 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-jakarta)", "system-ui", "sans-serif"],
         display: ["var(--font-editorial)", "Georgia", "serif"],
-        mono: ["var(--font-jetbrains)", "ui-monospace", "monospace"],
+        mono: ["var(--font-jakarta)", "system-ui", "sans-serif"],
       },
       borderRadius: {
-        lg: "0.75rem",
-        md: "0.5rem",
-        sm: "0.25rem",
+        lg: "1.25rem",
+        md: "0.8rem",
+        sm: "0.55rem",
       },
     },
   },

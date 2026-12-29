@@ -76,7 +76,7 @@ interface LiveRescuePreviewProps {
 }
 
 export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescuePreviewProps) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const [cityFilter, setCityFilter] = useState<CorridorCity>("all");
   const [selectedId, setSelectedId] = useState<string>(listings[0]?.id ?? "");
 
@@ -88,15 +88,12 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
   }, [listings, cityFilter]);
 
   const activeListing =
-    filteredListings.find((item) => item.id === selectedId) ??
-    filteredListings[0] ??
-    listings[0] ??
-    null;
+    filteredListings.find((item) => item.id === selectedId) ?? filteredListings[0] ?? null;
 
   const corridorCenter = CORRIDOR_CENTERS[cityFilter];
 
   return (
-    <div className="grid w-full min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-12 lg:divide-x lg:divide-border">
+    <div className="grid w-full min-w-0 overflow-hidden rounded-[24px] border border-border bg-surface lg:grid-cols-12 lg:divide-x lg:divide-border">
       {/* 60% Desktop Width: Live Interactive MapLibre GL Corridor Preview */}
       <div className="flex min-w-0 flex-col lg:col-span-7">
         <div className="border-b border-border px-4 py-4 sm:px-5">
@@ -163,11 +160,6 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
                     <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
                       {inferCityFromListing(activeListing)}
                     </span>
-                    {activeListing.latitude !== null && activeListing.longitude !== null ? (
-                      <span className="font-mono text-xs text-ink-secondary tabular-nums">
-                        {activeListing.latitude.toFixed(4)}, {activeListing.longitude.toFixed(4)}
-                      </span>
-                    ) : null}
                   </div>
                   <p className="mt-0.5 truncate text-sm font-semibold text-ink-primary">
                     {activeListing.title}
@@ -177,8 +169,15 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
                   </p>
                 </div>
                 <Button asChild size="sm" className="shrink-0 self-start sm:self-auto">
-                  <Link href="/rescue">
-                    {dict.landing.openLiveMap}
+                  <Link
+                    href={
+                      "/rescue?city=" +
+                      inferCityFromListing(activeListing).toLowerCase() +
+                      "&radius=25&listing=" +
+                      encodeURIComponent(activeListing.id)
+                    }
+                  >
+                    {locale === "id" ? "Lihat detail" : "View details"}
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </Button>

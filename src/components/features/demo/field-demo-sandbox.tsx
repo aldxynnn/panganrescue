@@ -317,12 +317,13 @@ export function FieldDemoSandbox({ initialNowIso }: { initialNowIso: string }) {
           <DashboardOverviewView
             role="donor"
             activeListings={[]}
-            totalActiveCount={0}
-            impact={{
-              rescueCount: 2,
-              totalWeightKg: 52.0,
-              totalCo2SavedKg: 117.6,
-            }}
+            tasks={[]}
+            activeCount={0}
+            assignedCount={null}
+            pendingCount={null}
+            queueCount={null}
+            deliveredCount={2}
+            loadError={false}
             initialNowIso={initialNowIso}
             donorOrganization="Hotel Aryaduta Menteng"
             donorCoordinator="Chef Hendra Wijaya"

@@ -5,7 +5,11 @@ import {
   validateImageUploadMeta,
   verifyImageMagicBytes,
 } from "@/lib/domain/upload";
-import { createListingSchema, updateListingSchema } from "@/lib/validators/listing";
+import {
+  createListingSchema,
+  listingsQuerySchema,
+  updateListingSchema,
+} from "@/lib/validators/listing";
 
 describe("Listing image upload security validation", () => {
   it("accepts JPEG, PNG, and WebP up to exactly 5 MB", () => {
@@ -139,5 +143,13 @@ describe("Surplus listing create and update Zod validators", () => {
     expect(updateListingSchema.safeParse({ status: "cancelled" }).success).toBe(true);
     expect(updateListingSchema.safeParse({ latitude: -6.2 }).success).toBe(false);
     expect(updateListingSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("Listing dashboard scope", () => {
+  it("keeps the default scope and rejects unknown values", () => {
+    expect(listingsQuerySchema.parse({ mine: "true" }).scope).toBeUndefined();
+    expect(listingsQuerySchema.parse({ mine: "true", scope: "all" }).scope).toBe("all");
+    expect(listingsQuerySchema.safeParse({ mine: "true", scope: "invalid" }).success).toBe(false);
   });
 });

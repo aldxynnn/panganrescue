@@ -9,9 +9,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   title: "Interactive Engineering Showcase",
   description:
-    "Live PostGIS telemetry, atomic FOR UPDATE concurrency race simulator, and defense-in-depth security controls powering PanganRescue v2.0.",
+    "Live PostGIS telemetry, atomic FOR UPDATE concurrency race simulator, and defense-in-depth security controls powering PanganRescue.",
 };
 
 async function hasSignedInSession(): Promise<boolean> {

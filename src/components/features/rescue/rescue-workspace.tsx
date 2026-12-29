@@ -1,28 +1,32 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  keepPreviousData,
+  onlineManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { MealPhoto } from "@/components/features/brand/meal-photo";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
-  ClipboardCheck,
-  Croissant,
-  Leaf,
-  List,
+  LayoutGrid,
+  SlidersHorizontal,
+  Plus,
+  Minus,
+  ArrowUpRight,
+  Clock,
   Loader2,
   Map as MapIcon,
   MapPin,
-  Milk,
-  Package,
   Radio,
   RefreshCw,
   ShieldCheck,
-  Thermometer,
-  UtensilsCrossed,
-  X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UrgentSurplusAlertControl } from "@/components/features/alerts/urgent-surplus-alert-control";
@@ -34,7 +38,7 @@ import {
 } from "@/components/features/states/async-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -56,6 +60,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRealtimeListings } from "@/hooks/use-realtime-listings";
 import { calculateCo2SavedKg } from "@/lib/domain/impact";
 import {
+  CORRIDOR_PRESETS,
+  RADIUS_OPTIONS_KM,
   DEFAULT_RADIUS_KM,
   DEFAULT_SEARCH_COORDINATES,
   formatDistanceKm,
@@ -64,9 +70,9 @@ import {
 import { buildHaversineRouteEta, type RouteEtaResult } from "@/lib/domain/route-eta";
 import { interpolateMessage, useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
-import { FOOD_CATEGORIES, STORAGE_TYPES, type FoodCategory } from "@/lib/validators/listing";
+import { FOOD_CATEGORIES, STORAGE_TYPES } from "@/lib/validators/listing";
 import type { NearbySurplusListing } from "@/services/matching";
-import type { ClaimRow, StorageType, UserRole } from "@/types/database";
+import type { ClaimRow, UserRole } from "@/types/database";
 
 const RescueMap = dynamic(
   () => import("@/components/features/map/rescue-map").then((mod) => mod.RescueMap),
@@ -92,25 +98,6 @@ const RescueMap = dynamic(
   },
 );
 
-function CategoryStripIcon({ category }: { category: string }) {
-  switch (category) {
-    case "bakery":
-      return <Croissant className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
-    case "produce":
-      return <Leaf className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
-    case "dairy":
-      return <Milk className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
-    case "packaged":
-      return <Package className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
-    case "prepared_meal":
-    case "protein":
-    default:
-      return (
-        <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      );
-  }
-}
-
 interface NearbyApiResponse {
   listings?: NearbySurplusListing[];
   source?: "supabase" | "demo";
@@ -123,6 +110,7 @@ export interface RescueWorkspaceProps {
   initialListings?: NearbySurplusListing[];
   initialSource?: "supabase" | "demo";
   initialNowIso?: string;
+  initialPickup?: GeoCoordinate | null;
 }
 
 export function RescueWorkspace({
@@ -131,32 +119,41 @@ export function RescueWorkspace({
   initialListings,
   initialSource = "demo",
   initialNowIso,
+  initialPickup,
 }: RescueWorkspaceProps) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
+  const id = locale === "id";
+  const params = useSearchParams();
+  const preset =
+    CORRIDOR_PRESETS.find((c) => c.id === params.get("city")) ?? DEFAULT_SEARCH_COORDINATES;
+  const [showFilters, setShowFilters] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(() => params.get("listing"));
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeListings();
 
   const [center, setCenter] = useState<GeoCoordinate>({
-    latitude: DEFAULT_SEARCH_COORDINATES.latitude,
-    longitude: DEFAULT_SEARCH_COORDINATES.longitude,
+    latitude: initialPickup?.latitude ?? preset.latitude,
+    longitude: initialPickup?.longitude ?? preset.longitude,
   });
-  const [centerLabel, setCenterLabel] = useState<string>(DEFAULT_SEARCH_COORDINATES.label);
-  const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
+  const [centerLabel, setCenterLabel] = useState<string>(
+    initialPickup ? (id ? "Titik jemput" : "Pickup point") : preset.label,
+  );
+  const [radiusKm, setRadiusKm] = useState<number>(
+    RADIUS_OPTIONS_KM.find((n) => n === Number(params.get("radius"))) ?? DEFAULT_RADIUS_KM,
+  );
   const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
   const [storageFilter, setStorageFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [selectedListingId, setSelectedListingId] = useState<string | null>(
-    () => initialListings?.[0]?.id ?? null,
+    () => params.get("listing") ?? initialListings?.[0]?.id ?? null,
   );
-  const [mobileView, setMobileView] = useState<"map" | "list">("map");
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [mobileView, setMobileView] = useState<"map" | "list">("list");
   const [expiredIds, setExpiredIds] = useState<Record<string, true>>({});
 
   // Claim modal state
   const [claimTarget, setClaimTarget] = useState<NearbySurplusListing | null>(null);
   const [claimPortions, setClaimPortions] = useState<number>(1);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const [claimedResult, setClaimedResult] = useState<ClaimRow | null>(null);
 
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -217,10 +214,11 @@ export function RescueWorkspace({
     refetchInterval: 30_000,
   });
 
-  const showFeedSkeleton = nearbyQuery.isPending && !nearbyQuery.data;
+  const showFeedSkeleton =
+    nearbyQuery.isPlaceholderData || (nearbyQuery.isPending && !nearbyQuery.data);
 
   const filteredListings = useMemo(() => {
-    const all = nearbyQuery.data?.listings ?? [];
+    const all = nearbyQuery.isPlaceholderData ? [] : (nearbyQuery.data?.listings ?? []);
     return all.filter((item) => {
       if (urgencyFilter !== "all" && item.visual_urgency !== urgencyFilter) {
         return false;
@@ -233,7 +231,13 @@ export function RescueWorkspace({
       }
       return true;
     });
-  }, [nearbyQuery.data?.listings, urgencyFilter, storageFilter, categoryFilter]);
+  }, [
+    nearbyQuery.isPlaceholderData,
+    nearbyQuery.data?.listings,
+    urgencyFilter,
+    storageFilter,
+    categoryFilter,
+  ]);
 
   const selectedListing = useMemo(
     () =>
@@ -241,6 +245,10 @@ export function RescueWorkspace({
     [filteredListings, selectedListingId],
   );
 
+  const centeredOnPickup =
+    !!initialPickup &&
+    initialPickup.latitude === center.latitude &&
+    initialPickup.longitude === center.longitude;
   const selectedRouteQuery = useQuery({
     queryKey: [
       "route-eta",
@@ -251,7 +259,9 @@ export function RescueWorkspace({
       selectedListing?.longitude?.toFixed(4) ?? "none",
     ],
     enabled:
+      mobileView === "map" &&
       selectedListing !== null &&
+      !(centeredOnPickup && selectedListing.id === params.get("listing")) &&
       selectedListing.latitude !== null &&
       selectedListing.longitude !== null,
     queryFn: async (): Promise<RouteEtaResult | null> => {
@@ -291,7 +301,7 @@ export function RescueWorkspace({
   useEffect(() => {
     if (filteredListings.length === 0) {
       setSelectedListingId(null);
-      setMobileSheetOpen(false);
+
       return;
     }
     if (!selectedListingId || !filteredListings.some((item) => item.id === selectedListingId)) {
@@ -299,36 +309,43 @@ export function RescueWorkspace({
     }
   }, [filteredListings, selectedListingId]);
 
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    setReady(true);
+    setOnline(navigator.onLine);
+    return onlineManager.subscribe(setOnline);
+  }, []);
+
   const claimMutation = useMutation({
+    // Never queue a time-sensitive claim to send automatically on reconnect.
+    networkMode: "always",
     mutationFn: async (payload: { listingId: string; portions: number }) => {
       const response = await fetch("/api/claims", {
+        signal: AbortSignal.timeout?.(20_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await response.json()) as {
-        claim?: ClaimRow;
-        error?: { message?: string };
-      };
-      if (!response.ok || !json.claim) {
-        throw new Error(json.error?.message ?? dict.rescue.claimErrorFallback);
+      if (response.status === 404 || response.status === 409) {
+        throw new Error(
+          id
+            ? "Makanan ini sudah tidak tersedia. Silakan pilih makanan lain."
+            : "This offer is no longer available. Choose another meal.",
+        );
       }
-      return json.claim;
+      if (!response.ok) throw new Error(dict.rescue.claimErrorFallback);
+      const { claim } = (await response.json()) as { claim?: ClaimRow };
+      if (!claim) throw new Error(dict.rescue.claimErrorFallback);
+      return claim;
     },
-    onSuccess: async (claim) => {
-      setClaimError(null);
-      setClaimedResult(claim);
-      setMobileSheetOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["listings"] }),
-        queryClient.invalidateQueries({ queryKey: ["claims"] }),
-        queryClient.invalidateQueries({ queryKey: ["impact"] }),
-      ]);
-    },
-    onError: (err: Error) => {
-      setClaimError(err.message);
+    // A lost response may still mean a successful reservation. Refresh before retrying.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["listings"] });
+      void queryClient.invalidateQueries({ queryKey: ["claims"] });
+      void queryClient.invalidateQueries({ queryKey: ["impact"] });
     },
   });
+  const claimedResult = claimMutation.data;
 
   const handleListingExpire = useCallback((listingId: string) => {
     setExpiredIds((prev) => {
@@ -339,7 +356,10 @@ export function RescueWorkspace({
 
   const handleSelectFromMap = useCallback((listingId: string) => {
     setSelectedListingId(listingId);
-    setMobileSheetOpen(true);
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      setDetailId(listingId);
+      return;
+    }
     const cardEl = cardRefs.current.get(listingId);
     if (cardEl) {
       cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -358,10 +378,10 @@ export function RescueWorkspace({
   }, []);
 
   function openClaimDrawer(listing: NearbySurplusListing) {
+    setDetailId(null);
     setClaimTarget(listing);
     setClaimPortions(listing.quantity_portions);
-    setClaimError(null);
-    setClaimedResult(null);
+    claimMutation.reset();
   }
 
   function resetFilters() {
@@ -371,85 +391,147 @@ export function RescueWorkspace({
     setRadiusKm(25);
   }
 
-  const estimatedClaimCo2 = claimTarget
-    ? calculateCo2SavedKg(
-        (claimTarget.weight_kg * Math.min(claimPortions, claimTarget.quantity_portions)) /
-          Math.max(claimTarget.quantity_portions, 1),
-        claimTarget.food_category,
-      )
-    : 0;
+  const validAmount =
+    !!claimTarget &&
+    Number.isInteger(claimPortions) &&
+    claimPortions >= 1 &&
+    claimPortions <= claimTarget.quantity_portions;
+  const estimatedClaimCo2 =
+    validAmount && claimTarget
+      ? calculateCo2SavedKg(
+          (claimTarget.weight_kg * claimPortions) / claimTarget.quantity_portions,
+          claimTarget.food_category,
+        )
+      : 0;
 
   const dataSource = nearbyQuery.data?.source ?? "demo";
 
+  const detail = filteredListings.find((item) => item.id === detailId);
+  const city =
+    CORRIDOR_PRESETS.find((c) => c.latitude === center.latitude && c.longitude === center.longitude)
+      ?.id ?? "custom";
+  const activeFilters = [urgencyFilter, storageFilter, categoryFilter].filter(
+    (value) => value !== "all",
+  ).length;
+  const illustration = id ? "Ilustrasi" : "Illustration";
+  const zonedDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" });
+  const now = new Date(initialNowIso ?? Date.now());
+  const deadline = (date: string) =>
+    new Intl.DateTimeFormat(id ? "id-ID" : "en-GB", {
+      ...(zonedDay.format(now) !== zonedDay.format(new Date(date))
+        ? { day: "numeric", month: "short" }
+        : {}),
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(date)) + " WIB";
   return (
-    <div className="w-full min-w-0 max-w-full space-y-4">
-      {/* Header Bar */}
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-              {dict.rescue.eyebrow}
-            </span>
-            <Badge
-              variant={
-                dataSource === "supabase" && realtimeStatus === "subscribed" ? "ok" : "default"
-              }
-              className="font-mono uppercase tracking-wider"
+    <div className="pr-market">
+      <div className="pr-market-head">
+        <h1 className="pr-title">
+          {id ? "Meja" : "Sharing"} <em>{id ? "berbagi." : "table."}</em>
+          <span aria-hidden="true" className="pr-rays" />
+        </h1>
+        <div className="flex items-center gap-2">
+          <div className="pr-city">
+            <MapPin size={17} />
+            <select
+              aria-label={id ? "Lokasi pencarian" : "Search location"}
+              value={city}
+              onChange={(e) => {
+                const c = CORRIDOR_PRESETS.find((c) => c.id === e.target.value);
+                if (c)
+                  handleCenterChange({ latitude: c.latitude, longitude: c.longitude }, c.label);
+              }}
             >
-              <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              {dataSource === "demo"
-                ? dict.rescue.demoData
-                : realtimeStatus === "subscribed"
-                  ? dict.rescue.realtimeLive
-                  : dict.rescue.pollingSync}
-            </Badge>
+              {city === "custom" && <option value="custom">{centerLabel}</option>}
+              {CORRIDOR_PRESETS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
           </div>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
-            {dict.rescue.title}
-          </h1>
-          <p className="mt-1 break-words text-sm text-ink-secondary">
-            {interpolateMessage(dict.rescue.subtitleTemplate, {
-              radius: radiusKm,
-              center: centerLabel,
-            })}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
-            type="button"
             variant="outline"
-            size="sm"
+            size="icon"
+            aria-label={dict.rescue.syncFeed}
             onClick={() => void nearbyQuery.refetch()}
             disabled={nearbyQuery.isFetching}
           >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", nearbyQuery.isFetching && "animate-spin")}
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            {dict.rescue.syncFeed}
+            <RefreshCw size={16} className={cn(nearbyQuery.isFetching && "animate-spin")} />
           </Button>
-          {mode === "dashboard" && canClaimRole ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/dashboard/claims">
-                <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                {dict.rescue.myClaims}
-              </Link>
-            </Button>
-          ) : null}
         </div>
       </div>
-
-      {/* Unified Dispatch Utility Bar (Urgent Alerts + Filters without Nested Card Soup) */}
-      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-        <UrgentSurplusAlertControl
-          center={center}
-          radiusKm={radiusKm}
-          onSelectListingId={handleSelectFromMap}
-          rescueHref={mode === "dashboard" ? "/dashboard/rescue" : "/rescue"}
-          embedded
-        />
+      <div className="pr-market-tools">
+        <div className="pr-tabs">
+          <button
+            aria-pressed={radiusKm === DEFAULT_RADIUS_KM && !activeFilters}
+            onClick={() => {
+              resetFilters();
+              setRadiusKm(DEFAULT_RADIUS_KM);
+            }}
+          >
+            {id ? "Semua" : "All"}
+          </button>
+          <button
+            aria-pressed={radiusKm === 3}
+            onClick={() => setRadiusKm(radiusKm === 3 ? DEFAULT_RADIUS_KM : 3)}
+          >
+            ≤ 3 km
+          </button>
+          <button
+            aria-expanded={showFilters}
+            aria-controls="meal-filters"
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <SlidersHorizontal size={15} /> Filter{activeFilters ? " (" + activeFilters + ")" : ""}
+          </button>
+        </div>
+        <div
+          className="pr-switch"
+          role="group"
+          aria-label={dict.rescue.viewSwitchAria}
+          data-testid="mobile-view-toggle"
+        >
+          <button
+            disabled={!ready}
+            aria-pressed={mobileView === "list"}
+            onClick={() => setMobileView("list")}
+          >
+            <LayoutGrid size={16} />
+            {id ? "Daftar" : "List"}
+          </button>
+          <button
+            disabled={!ready}
+            aria-pressed={mobileView === "map"}
+            onClick={() => setMobileView("map")}
+          >
+            <MapIcon size={16} />
+            {dict.rescue.mapView}
+          </button>
+        </div>
+      </div>
+      <div
+        hidden={!showFilters}
+        id="meal-filters"
+        className="mb-4 rounded-lg border border-border bg-surface overflow-hidden"
+      >
+        {mobileView === "list" && (
+          <div className="flex gap-2 p-4 items-center flex-wrap">
+            <span className="text-sm">Radius</span>
+            {RADIUS_OPTIONS_KM.map((n) => (
+              <button
+                key={n}
+                className="pr-choice"
+                aria-pressed={radiusKm === n}
+                onClick={() => setRadiusKm(n)}
+              >
+                {n} km
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid min-w-0 gap-3 p-3.5 sm:grid-cols-3 sm:px-4">
           <div className="min-w-0 space-y-1">
@@ -508,74 +590,67 @@ export function RescueWorkspace({
           </div>
         </div>
       </div>
-
-      {/* Mobile Map / List Toggle (< 1024px) */}
-      <div
-        role="group"
-        aria-label={dict.rescue.viewSwitchAria}
-        data-testid="mobile-view-toggle"
-        className="grid w-full min-w-0 grid-cols-2 gap-2 rounded-lg border border-border bg-surface p-1 lg:hidden"
-      >
-        <button
-          type="button"
-          aria-pressed={mobileView === "map"}
-          onClick={() => setMobileView("map")}
-          className={cn(
-            "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
-            mobileView === "map"
-              ? "bg-brand text-brand-foreground"
-              : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
-          )}
+      <UrgentSurplusAlertControl
+        center={center}
+        radiusKm={radiusKm}
+        onSelectListingId={setDetailId}
+        className={showFilters ? "mb-4" : "hidden"}
+        rescueHref={mode === "dashboard" ? "/dashboard/rescue" : "/rescue"}
+      />{" "}
+      <div className="pr-feed-info">
+        <span>
+          {interpolateMessage(dict.rescue.subtitleTemplate, {
+            radius: radiusKm,
+            center: centerLabel,
+          })}
+        </span>
+        <Badge
+          variant={dataSource === "supabase" && realtimeStatus === "subscribed" ? "ok" : "default"}
         >
-          <MapIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">{dict.rescue.mapView}</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={mobileView === "list"}
-          onClick={() => setMobileView("list")}
-          className={cn(
-            "flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors",
-            mobileView === "list"
-              ? "bg-brand text-brand-foreground"
-              : "text-ink-secondary hover:bg-subtle hover:text-ink-primary",
-          )}
-        >
-          <List className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">
-            {dict.rescue.liveList} ({filteredListings.length})
-          </span>
-        </button>
+          <Radio size={13} />
+          {dataSource === "demo"
+            ? dict.rescue.demoData
+            : realtimeStatus === "subscribed"
+              ? dict.rescue.realtimeLive
+              : dict.rescue.pollingSync}
+        </Badge>
+        {canClaimRole && (
+          <Link href="/dashboard/claims" className="underline">
+            {dict.rescue.myClaims}
+          </Link>
+        )}
       </div>
-
-      {/* Desktop 60% Map / 40% Feed Split-Screen Workspace */}
-      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
-        {/* 60% Interactive MapLibre GL Panel */}
-        <div
-          className={cn(
-            "relative h-[480px] w-full min-w-0 max-w-full sm:h-[540px] lg:sticky lg:top-20 lg:block lg:h-[calc(100dvh-14rem)] lg:min-h-[540px]",
-            mobileView === "map" ? "block" : "hidden",
-          )}
-        >
-          <RescueMap
-            listings={filteredListings}
-            center={center}
-            radiusKm={radiusKm}
-            selectedListingId={selectedListing?.id ?? null}
-            onSelectListing={handleSelectFromMap}
-            onCenterChange={handleCenterChange}
-            onRadiusChange={setRadiusKm}
-            routeOverlay={selectedRouteQuery.data ?? null}
-          />
-        </div>
-
-        {/* 40% Scrollable Live Rescue Feed */}
-        <div
-          className={cn(
-            "w-full min-w-0 max-w-full space-y-3 lg:block lg:max-h-[calc(100dvh-14rem)] lg:overflow-y-auto lg:pr-1",
-            mobileView === "list" ? "block" : "hidden",
-          )}
-        >
+      {nearbyQuery.isError && nearbyQuery.data && (
+        <p role="alert" className="text-sm text-status-criticalInk">
+          {dict.rescue.loadErrorFallback}
+        </p>
+      )}
+      {detailId && !detail && !nearbyQuery.isFetching && (
+        <p role="status" className="text-sm mb-4">
+          {id
+            ? "Pilihan ini sudah tidak tersedia di area pencarian."
+            : "This item is no longer available in your search area."}{" "}
+          <button className="underline" onClick={() => setDetailId(null)}>
+            {dict.common.cancel}
+          </button>
+        </p>
+      )}
+      <div className={cn(mobileView === "map" && "pr-map-mode")}>
+        {mobileView === "map" && (
+          <div className="pr-map-box">
+            <RescueMap
+              listings={filteredListings}
+              center={center}
+              radiusKm={radiusKm}
+              selectedListingId={selectedListing?.id ?? null}
+              onSelectListing={handleSelectFromMap}
+              onCenterChange={handleCenterChange}
+              onRadiusChange={setRadiusKm}
+              routeOverlay={selectedRouteQuery.data ?? null}
+            />
+          </div>
+        )}
+        <div className={cn("pr-meals", !filteredListings.length && "is-empty")}>
           {showFeedSkeleton ? (
             <RescueFeedSkeleton rows={4} />
           ) : nearbyQuery.isError && !nearbyQuery.data ? (
@@ -603,284 +678,187 @@ export function RescueWorkspace({
                 Boolean(expiredIds[item.id]) ||
                 item.effective_status === "expired" ||
                 item.remaining_ms <= 0;
-              const isSelected = selectedListing?.id === item.id;
-              const categoryKey = item.food_category as FoodCategory;
-              const categoryLabel = dict.common.foodCategories[categoryKey] ?? item.food_category;
-              const storageLabel =
-                dict.common.storageShort[item.storage_type as StorageType] ?? item.storage_type;
-              const isWarmFoodCategory =
-                item.food_category === "prepared_meal" || item.food_category === "bakery";
 
               return (
-                <Card
+                <div
                   key={item.id}
                   ref={(node) => {
-                    if (node) {
-                      cardRefs.current.set(item.id, node);
-                    } else {
-                      cardRefs.current.delete(item.id);
-                    }
+                    if (node) cardRefs.current.set(item.id, node);
+                    else cardRefs.current.delete(item.id);
                   }}
-                  onClick={() => handleSelectFromFeed(item.id)}
-                  className={cn(
-                    "w-full min-w-0 cursor-pointer overflow-hidden transition-colors duration-150",
-                    isSelected
-                      ? "border-brand bg-brand-mint/30 ring-1 ring-brand/35"
-                      : "hover:border-ink-secondary/45",
-                  )}
+                  className="pr-meal"
+                  data-active={item.id === selectedListingId}
                 >
-                  {item.image_url ? (
-                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-subtle">
-                      <Image
-                        src={item.image_url}
-                        alt={item.title}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-ink-primary">
-                        <CategoryStripIcon category={item.food_category} />
-                        {categoryLabel}
-                      </span>
+                  <div className="pr-food">
+                    <div className="pr-crop">
+                      <MealPhoto meal={item} illustration={illustration} />
                     </div>
-                  ) : (
-                    <div
+                    <div className="pr-stamp" data-long={item.quantity_portions >= 100}>
+                      <b>{item.quantity_portions}</b>
+                      {dict.common.portionsUnit}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <h2>
+                      <button
+                        onClick={() => {
+                          handleSelectFromFeed(item.id);
+                          setDetailId(item.id);
+                        }}
+                      >
+                        {item.title}
+                      </button>
+                    </h2>
+                    <p className="truncate text-ink-secondary">
+                      {centeredOnPickup && item.id === params.get("listing")
+                        ? id
+                          ? "Titik jemput"
+                          : "Pickup point"
+                        : formatDistanceKm(item.distance_km)}{" "}
+                      · {item.donor?.organization_name || item.pickup_address}
+                    </p>
+                    <p
                       className={cn(
-                        "flex items-center justify-between gap-2 border-b border-border px-4 py-2",
-                        isWarmFoodCategory
-                          ? "bg-brand-terracottaTint/80 text-brand-terracotta"
-                          : "bg-brand-mint/70 text-brand",
+                        "flex items-center gap-1 font-medium",
+                        item.visual_urgency === "critical" && "text-status-criticalInk",
                       )}
                     >
-                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider">
-                        <CategoryStripIcon category={item.food_category} />
-                        <span className="truncate">{categoryLabel}</span>
-                      </span>
-                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
-                        {formatDistanceKm(item.distance_km)}
-                      </span>
-                    </div>
-                  )}
-
-                  <CardContent className="min-w-0 space-y-3 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h2 className="break-words text-base font-semibold leading-snug tracking-tight text-ink-primary">
-                          <button
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleSelectFromFeed(item.id);
-                            }}
-                            className="text-left hover:underline focus-visible:underline"
-                          >
-                            {item.title}
-                          </button>
-                        </h2>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-ink-secondary">
-                          <span className="inline-flex items-center gap-1">
-                            <Thermometer
-                              className="h-3.5 w-3.5 shrink-0"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            {storageLabel}
-                          </span>
-                          {item.image_url ? (
-                            <span className="tabular-nums text-brand">
-                              {formatDistanceKm(item.distance_km)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-
+                      <Clock size={14} className="shrink-0" />
+                      {isExpiredNow ? dict.rescue.expiredLocked : deadline(item.safe_until)}
+                    </p>
+                    <div className="mt-2">
                       <LiveCountdownBadge
+                        showTierLabel={false}
                         safeUntil={item.safe_until}
                         initialNowIso={initialNowIso}
                         onExpire={() => handleListingExpire(item.id)}
                       />
                     </div>
-
-                    {item.donor ? (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
-                        <ShieldCheck
-                          className={cn(
-                            "h-3.5 w-3.5 shrink-0",
-                            item.donor.verified ? "text-brand" : "text-ink-secondary",
-                          )}
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate font-medium text-ink-primary">
-                          {item.donor.organization_name ?? item.donor.full_name}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    <p className="flex min-w-0 items-start gap-1.5 text-xs leading-relaxed text-ink-secondary">
-                      <MapPin
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 break-words">{item.pickup_address}</span>
-                    </p>
-
-                    {item.safety_notes ? (
-                      <p className="break-words border-l-2 border-border pl-3 text-xs leading-relaxed text-ink-secondary">
-                        {item.safety_notes}
-                      </p>
-                    ) : null}
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                      <div className="font-mono text-xs text-ink-primary tabular-nums">
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <Package
-                            className="h-3.5 w-3.5 text-ink-secondary"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          {item.quantity_portions} {dict.common.portionsUnit}
-                        </span>
-                        <span className="ml-2 text-ink-secondary">
-                          {item.weight_kg.toFixed(1)} kg
-                        </span>
-                      </div>
-
-                      {canClaimRole && dataSource === "supabase" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isExpiredNow}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openClaimDrawer(item);
-                          }}
-                        >
-                          {isExpiredNow ? dict.rescue.expiredLocked : dict.rescue.claimSurplus}
-                        </Button>
-                      ) : !isAuthenticated ? (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <Link href="/login">{dict.rescue.signInToClaim}</Link>
-                        </Button>
-                      ) : (
-                        <span className="font-mono text-xs text-ink-secondary">
-                          {dataSource === "demo"
-                            ? dict.rescue.demoData
-                            : dict.rescue.recipientOnlyHint}
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               );
             })
           )}
         </div>
       </div>
-
-      {/* Mobile Slide-Up Detail Sheet when tapping a MapLibre pin (< 1024px) */}
-      <AnimatePresence>
-        {mobileView === "map" && mobileSheetOpen && selectedListing ? (
-          <motion.div
-            initial={{ y: "100%", opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed inset-x-2 bottom-2 z-40 max-w-full rounded-lg border border-border bg-surface p-4 shadow-sm lg:hidden"
-            role="dialog"
-            aria-label={dict.rescue.mobileSheetAria}
-          >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true" />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="brand" className="font-mono tabular-nums">
-                    {formatDistanceKm(selectedListing.distance_km)}
-                  </Badge>
-                  <LiveCountdownBadge
-                    safeUntil={selectedListing.safe_until}
-                    initialNowIso={initialNowIso}
-                    onExpire={() => handleListingExpire(selectedListing.id)}
-                  />
-                </div>
-                <h2 className="break-words text-base font-semibold tracking-tight text-ink-primary">
-                  {selectedListing.title}
-                </h2>
-                <p className="break-words text-xs text-ink-secondary">
-                  {selectedListing.pickup_address}
-                </p>
+      <Dialog
+        open={Boolean(detail)}
+        onOpenChange={(open) => {
+          if (!open) setDetailId(null);
+        }}
+      >
+        {detail && (
+          <DialogContent className="pr-detail">
+            <DialogHeader>
+              <DialogTitle className="text-xl">{detail.title}</DialogTitle>
+              <DialogDescription>
+                {dict.common.foodCategories[
+                  detail.food_category as keyof typeof dict.common.foodCategories
+                ] ?? detail.food_category}{" "}
+                · {detail.quantity_portions} {dict.common.portionsUnit} · {detail.weight_kg} kg
+              </DialogDescription>
+            </DialogHeader>
+            <div className="pr-featured pr-food">
+              <div className="pr-crop">
+                <MealPhoto meal={detail} illustration={illustration} sizes="460px" />
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileSheetOpen(false)}
-                aria-label={dict.rescue.closeSheetAria}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-subtle text-ink-secondary"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+              <div className="pr-stamp" data-long={detail.quantity_portions >= 100}>
+                <b>{detail.quantity_portions}</b>
+                {dict.common.portionsUnit}
+              </div>
             </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-              <div className="font-mono text-xs text-ink-primary tabular-nums">
-                <span className="font-semibold">
-                  {selectedListing.quantity_portions} {dict.common.portionsUnit}
-                </span>
-                <span className="ml-2 text-ink-secondary">
-                  ({selectedListing.weight_kg.toFixed(1)} kg)
-                </span>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center gap-2 flex-wrap">
+                <LiveCountdownBadge
+                  safeUntil={detail.safe_until}
+                  onExpire={() => handleListingExpire(detail.id)}
+                />
+                {id ? "Batas konsumsi" : "Consume by"} {deadline(detail.safe_until)}
               </div>
-
+              {detail.donor && (
+                <p className="flex items-center gap-1 font-semibold">
+                  {detail.donor.verified && <ShieldCheck size={16} className="text-brand" />}
+                  {detail.donor.organization_name ?? detail.donor.full_name}
+                </p>
+              )}
+              <p>
+                {detail.pickup_address}
+                {centeredOnPickup && detail.id === params.get("listing")
+                  ? null
+                  : " · " + formatDistanceKm(detail.distance_km)}
+              </p>
+              <div className="rounded-md bg-subtle p-3">
+                <b>{dict.common.storageTypes[detail.storage_type]}</b>
+                {detail.safety_notes && <p className="mt-1">{detail.safety_notes}</p>}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setMobileView("map");
+                  setSelectedListingId(detail.id);
+                  setDetailId(null);
+                  requestAnimationFrame(() =>
+                    document.querySelector(".pr-map-box")?.scrollIntoView({ block: "nearest" }),
+                  );
+                }}
+              >
+                <MapPin size={16} />
+                {dict.rescue.mapView}
+              </Button>
               {canClaimRole && dataSource === "supabase" ? (
                 <Button
-                  type="button"
-                  className="min-h-[44px]"
                   disabled={
-                    Boolean(expiredIds[selectedListing.id]) ||
-                    selectedListing.effective_status === "expired" ||
-                    selectedListing.remaining_ms <= 0
+                    !!expiredIds[detail.id] ||
+                    detail.remaining_ms <= 0 ||
+                    detail.effective_status === "expired"
                   }
-                  onClick={() => openClaimDrawer(selectedListing)}
+                  onClick={() => openClaimDrawer(detail)}
                 >
-                  {dict.rescue.claimSurplus}
+                  {expiredIds[detail.id] ? dict.rescue.expiredLocked : dict.rescue.claimSurplus}
+                  <ArrowUpRight size={16} />
                 </Button>
-              ) : !isAuthenticated ? (
-                <Button asChild className="min-h-[44px]">
-                  <Link href="/login">{dict.rescue.signInToClaim}</Link>
+              ) : !isAuthenticated && dataSource === "supabase" ? (
+                <Button asChild>
+                  <Link
+                    href={
+                      "/login?" +
+                      new URLSearchParams({ city, listing: detail.id, radius: String(radiusKm) })
+                    }
+                  >
+                    {dict.rescue.signInToClaim}
+                  </Link>
                 </Button>
               ) : (
-                <span className="font-mono text-xs text-ink-secondary">
+                <span className="text-sm self-center">
                   {dataSource === "demo" ? dict.rescue.demoData : dict.rescue.recipientOnlyHint}
                 </span>
               )}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
       {/* One-Click Atomic Claim Drawer / Modal */}
       <Dialog
         open={claimTarget !== null}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !claimMutation.isPending) {
             setClaimTarget(null);
-            setClaimedResult(null);
-            setClaimError(null);
+            claimMutation.reset();
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="pr-confirm" closeDisabled={claimMutation.isPending}>
           {claimedResult && claimTarget ? (
             <>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-status-ok">
-                  <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <DialogTitle aria-live="polite" className="flex items-center gap-2 text-status-ok">
+                  <CheckCircle2
+                    className="pr-confirm-check h-7 w-7 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   {dict.rescue.claimConfirmedTitle}
                 </DialogTitle>
                 <DialogDescription>{dict.rescue.claimConfirmedDesc}</DialogDescription>
@@ -899,7 +877,12 @@ export function RescueWorkspace({
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setClaimTarget(null)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={claimMutation.isPending}
+                  onClick={() => setClaimTarget(null)}
+                >
                   {dict.rescue.continueBrowsing}
                 </Button>
                 <Button asChild>
@@ -926,21 +909,33 @@ export function RescueWorkspace({
                   <p className="mt-1.5 text-xs text-ink-secondary">{claimTarget.pickup_address}</p>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                <fieldset
+                  className="min-w-0 space-y-2"
+                  disabled={
+                    claimMutation.isPending || claimMutation.isError || !!expiredIds[claimTarget.id]
+                  }
+                  aria-busy={claimMutation.isPending}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Label htmlFor="claimPortions">{dict.rescue.portionsToClaim}</Label>
                     <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setClaimPortions(
-                            Math.max(1, Math.floor(claimTarget.quantity_portions / 2)),
-                          )
-                        }
-                        className="rounded-sm border border-border bg-subtle px-2 py-1 font-mono text-xs font-medium hover:border-brand"
-                      >
-                        50%
-                      </button>
+                      {claimTarget.quantity_portions > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setClaimPortions(
+                              Math.max(1, Math.floor(claimTarget.quantity_portions / 2)),
+                            )
+                          }
+                          className="rounded-sm border border-border bg-subtle px-2 py-1 font-mono text-xs font-medium hover:border-brand"
+                        >
+                          {claimTarget.quantity_portions % 2 === 0
+                            ? "50%"
+                            : Math.floor(claimTarget.quantity_portions / 2) +
+                              " " +
+                              dict.common.portionsUnit}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setClaimPortions(claimTarget.quantity_portions)}
@@ -950,73 +945,161 @@ export function RescueWorkspace({
                       </button>
                     </div>
                   </div>
-                  <Input
-                    id="claimPortions"
-                    type="number"
-                    min={1}
-                    max={claimTarget.quantity_portions}
-                    value={claimPortions}
-                    onChange={(event) => {
-                      const next = Number.parseInt(event.target.value, 10);
-                      setClaimPortions(Number.isNaN(next) ? 1 : next);
-                    }}
-                    className="font-mono"
-                  />
-                  <p className="font-mono text-xs text-brand">
-                    {interpolateMessage(dict.rescue.estimatedCo2Template, {
-                      kg: estimatedClaimCo2.toFixed(2),
-                    })}
-                  </p>
-                </div>
+                  <div className="pr-qty">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={id ? "Kurangi porsi" : "Remove a portion"}
+                      onClick={() => setClaimPortions(Math.max(1, claimPortions - 1))}
+                      disabled={claimPortions <= 1}
+                    >
+                      <Minus size={18} />
+                    </Button>
+                    <Input
+                      inputMode="numeric"
+                      id="claimPortions"
+                      aria-invalid={!validAmount}
+                      aria-describedby="portion-summary"
+                      type="number"
+                      min={1}
+                      max={claimTarget.quantity_portions}
+                      value={claimPortions || ""}
+                      onChange={(event) => {
+                        const next = Number(event.target.value);
+                        setClaimPortions(Number.isFinite(next) ? next : 0);
+                      }}
+                      className="font-mono"
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={id ? "Tambah porsi" : "Add a portion"}
+                      onClick={() =>
+                        setClaimPortions(Math.min(claimTarget.quantity_portions, claimPortions + 1))
+                      }
+                      disabled={claimPortions >= claimTarget.quantity_portions}
+                    >
+                      <Plus size={18} />
+                    </Button>
+                  </div>
 
-                {claimError ? (
+                  <div
+                    id="portion-summary"
+                    className="text-sm"
+                    aria-live="polite"
+                    aria-atomic="true"
+                  >
+                    {validAmount ? (
+                      <>
+                        <div className="pr-portion-meter" aria-hidden="true">
+                          <span
+                            style={{
+                              width: (claimPortions / claimTarget.quantity_portions) * 100 + "%",
+                            }}
+                          />
+                        </div>
+                        <div className="flex justify-between gap-2 font-semibold tabular-nums">
+                          <span>
+                            {claimPortions} {id ? "diambil" : "selected"}
+                          </span>
+                          <span>
+                            {claimTarget.quantity_portions - claimPortions}{" "}
+                            {id ? "tersisa" : "left"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-ink-secondary">
+                          {interpolateMessage(dict.rescue.estimatedCo2Template, {
+                            kg: estimatedClaimCo2.toFixed(2),
+                          })}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-status-criticalInk">
+                        {id
+                          ? "Masukkan jumlah porsi bulat antara 1 dan "
+                          : "Enter a whole number from 1 to "}
+                        {claimTarget.quantity_portions}.
+                      </p>
+                    )}
+                  </div>
+                </fieldset>
+
+                {!online && !claimMutation.isPending && !claimMutation.isError && (
+                  <p role="status" className="text-sm font-medium text-ink-primary">
+                    {id
+                      ? "Kamu sedang offline. Konfirmasi klaim setelah terhubung kembali."
+                      : "You’re offline. Confirm your claim when you’re back online."}
+                  </p>
+                )}
+
+                {claimMutation.isError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-md border border-status-critical/40 bg-status-criticalTint px-3 py-2.5 text-xs text-status-criticalInk"
+                    className="flex items-start gap-2 rounded-md border border-status-critical/40 bg-status-criticalTint px-3 py-2.5 text-sm text-status-criticalInk"
                   >
-                    <AlertTriangle
-                      className="mt-0.5 h-4 w-4 shrink-0"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span>{claimError}</span>
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {claimMutation.error instanceof TypeError ||
+                      claimMutation.error instanceof SyntaxError ||
+                      claimMutation.error.name === "TimeoutError"
+                        ? id
+                          ? "Status klaim belum bisa dipastikan. Cek Klaim Saya sebelum mencoba lagi."
+                          : "We could not confirm this request. Check My claims before trying again."
+                        : claimMutation.error.message}
+                    </span>
                   </div>
-                ) : null}
+                )}
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setClaimTarget(null)}>
-                  {dict.common.cancel}
-                </Button>
                 <Button
                   type="button"
-                  disabled={
-                    claimMutation.isPending ||
-                    Boolean(expiredIds[claimTarget.id]) ||
-                    claimPortions < 1 ||
-                    claimPortions > claimTarget.quantity_portions
-                  }
-                  onClick={() => {
-                    setClaimError(null);
-                    claimMutation.mutate({
-                      listingId: claimTarget.id,
-                      portions: claimPortions,
-                    });
-                  }}
+                  variant="outline"
+                  disabled={claimMutation.isPending}
+                  onClick={() => setClaimTarget(null)}
                 >
-                  {claimMutation.isPending ? (
-                    <>
-                      <Loader2
-                        className="h-4 w-4 animate-spin"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      {dict.rescue.reserving}
-                    </>
-                  ) : (
-                    dict.rescue.confirmAtomicClaim
-                  )}
+                  {claimMutation.isError ? dict.rescue.continueBrowsing : dict.common.cancel}
                 </Button>
+                {claimMutation.isError ? (
+                  <Button asChild>
+                    <Link href="/dashboard/claims">{dict.rescue.openClaimTracker}</Link>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={
+                      !online ||
+                      !validAmount ||
+                      claimMutation.isPending ||
+                      Boolean(expiredIds[claimTarget.id])
+                    }
+                    onClick={() => {
+                      claimMutation.mutate({
+                        listingId: claimTarget.id,
+                        portions: claimPortions,
+                      });
+                    }}
+                  >
+                    {claimMutation.isPending ? (
+                      <>
+                        <Loader2
+                          className="h-4 w-4 animate-spin"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {dict.rescue.reserving}
+                      </>
+                    ) : !validAmount ? (
+                      dict.rescue.confirmAtomicClaim
+                    ) : (
+                      dict.rescue.confirmAtomicClaim +
+                      " · " +
+                      claimPortions +
+                      " " +
+                      dict.common.portionsUnit
+                    )}
+                  </Button>
+                )}
               </DialogFooter>
             </>
           ) : null}

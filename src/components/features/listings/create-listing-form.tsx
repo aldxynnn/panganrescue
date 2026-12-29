@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Copy,
-  Crosshair,
   ImagePlus,
   Loader2,
   MapPin,
@@ -52,34 +51,8 @@ import {
   type CreateListingInput,
 } from "@/lib/validators/listing";
 
+import { LocationPinPicker } from "@/components/features/map/location-pin-picker";
 const SAFE_PRESET_HOURS = [2, 4, 6, 8] as const;
-
-const CITY_PRESETS = [
-  {
-    label: "Menteng, Jakarta",
-    address: "Jl. Prajurit KKO Usman dan Harun No. 44, Menteng, Jakarta Pusat",
-    latitude: -6.1823,
-    longitude: 106.8342,
-  },
-  {
-    label: "Senopati, Jakarta",
-    address: "Jl. Senopati No. 68, Kebayoran Baru, Jakarta Selatan",
-    latitude: -6.2325,
-    longitude: 106.8109,
-  },
-  {
-    label: "BSD City, Tangerang",
-    address: "Jl. Letnan Sutopo Sektor 1.2, BSD City, Tangerang Selatan",
-    latitude: -6.3016,
-    longitude: 106.6524,
-  },
-  {
-    label: "Braga, Bandung",
-    address: "Jl. Braga No. 57, Sumur Bandung, Kota Bandung",
-    latitude: -6.9178,
-    longitude: 107.6094,
-  },
-] as const;
 
 function toLocalDatetimeInputValue(date: Date): string {
   const offsetMs = date.getTimezoneOffset() * 60_000;
@@ -92,10 +65,12 @@ function getDefaultSafeUntilIso(hours = 4): string {
 
 export function CreateListingForm({
   defaultAddress,
+  defaultPin,
   initialPrefill = null,
   duplicatedFromTitle = null,
   demoMode = false,
 }: {
+  defaultPin?: { latitude: number; longitude: number } | null;
   defaultAddress?: string | null;
   initialPrefill?: DuplicateListingPrefill | null;
   duplicatedFromTitle?: string | null;
@@ -115,7 +90,6 @@ export function CreateListingForm({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiResult, setAiResult] = useState<AiAnalyzeFoodResponse | null>(null);
   const [aiApplied, setAiApplied] = useState(false);
-  const [geoStatus, setGeoStatus] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -142,8 +116,8 @@ export function CreateListingForm({
       weightKg: initialPrefill?.weightKg ?? 16,
       safeUntil: initialPrefill?.safeUntil ?? getDefaultSafeUntilIso(4),
       pickupAddress: initialPrefill?.pickupAddress ?? defaultAddress ?? "",
-      latitude: initialPrefill?.latitude ?? -6.1823,
-      longitude: initialPrefill?.longitude ?? 106.8342,
+      latitude: initialPrefill?.latitude ?? defaultPin?.latitude ?? -6.1823,
+      longitude: initialPrefill?.longitude ?? defaultPin?.longitude ?? 106.8342,
       imageUrl: initialPrefill?.imageUrl ?? "",
       safetyNotes: initialPrefill?.safetyNotes ?? "",
     },
@@ -371,30 +345,6 @@ export function CreateListingForm({
 
   function applySafeUntilPreset(hours: number) {
     setValue("safeUntil", getDefaultSafeUntilIso(hours), { shouldValidate: true });
-  }
-
-  function handleUseCurrentGps() {
-    setGeoStatus(null);
-    if (!navigator.geolocation) {
-      setGeoStatus(dict.donor.gpsUnavailable);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setValue("latitude", Number(position.coords.latitude.toFixed(6)), {
-          shouldValidate: true,
-        });
-        setValue("longitude", Number(position.coords.longitude.toFixed(6)), {
-          shouldValidate: true,
-        });
-        setGeoStatus(dict.donor.gpsUpdated);
-      },
-      () => {
-        setGeoStatus(dict.donor.gpsFailed);
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
   }
 
   const parsedSafeUntilMs = Date.parse(watchedSafeUntil);
@@ -657,82 +607,31 @@ export function CreateListingForm({
                   />
                   {dict.donor.pickupAddressLabel}
                 </Label>
-                <Textarea
+                <LocationPinPicker
                   id="pickupAddress"
-                  placeholder={dict.donor.pickupAddressPlaceholder}
-                  {...register("pickupAddress")}
+                  address={watch("pickupAddress")}
+                  latitude={watch("latitude")}
+                  longitude={watch("longitude")}
+                  onAddressChange={(value) =>
+                    setValue("pickupAddress", value, { shouldValidate: true, shouldDirty: true })
+                  }
+                  onCoordinatesChange={(lat, lng) => {
+                    setValue("latitude", lat, { shouldValidate: true, shouldDirty: true });
+                    setValue("longitude", lng, { shouldValidate: true, shouldDirty: true });
+                  }}
+                  errorMessage={
+                    errors.pickupAddress?.message ??
+                    errors.latitude?.message ??
+                    errors.longitude?.message
+                  }
                 />
-                {errors.pickupAddress ? (
-                  <p className="text-xs text-status-critical">{errors.pickupAddress.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-ink-secondary">
-                    {dict.donor.presetsOrGps}
-                  </span>
-                  <Button type="button" variant="outline" size="sm" onClick={handleUseCurrentGps}>
-                    <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    {dict.donor.useCurrentGps}
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {CITY_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => {
-                        setValue("latitude", preset.latitude, { shouldValidate: true });
-                        setValue("longitude", preset.longitude, { shouldValidate: true });
-                        if (!watch("pickupAddress")) {
-                          setValue("pickupAddress", preset.address, { shouldValidate: true });
-                        }
-                      }}
-                      className="rounded-md border border-border bg-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-ink-primary"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="latitude">{dict.donor.latitudeLabel}</Label>
-                    <Input
-                      id="latitude"
-                      type="number"
-                      step="0.000001"
-                      className="font-mono"
-                      {...register("latitude", { valueAsNumber: true })}
-                    />
-                    {errors.latitude ? (
-                      <p className="text-xs text-status-critical">{errors.latitude.message}</p>
-                    ) : null}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="longitude">{dict.donor.longitudeLabel}</Label>
-                    <Input
-                      id="longitude"
-                      type="number"
-                      step="0.000001"
-                      className="font-mono"
-                      {...register("longitude", { valueAsNumber: true })}
-                    />
-                    {errors.longitude ? (
-                      <p className="text-xs text-status-critical">{errors.longitude.message}</p>
-                    ) : null}
-                  </div>
-                </div>
-                {geoStatus ? <p className="text-xs text-ink-secondary">{geoStatus}</p> : null}
               </div>
             </CardContent>
           </Card>
         </div>
 
         {/* Photo Upload & Submit */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 lg:sticky lg:top-6 lg:self-start">
           <Card className="min-w-0">
             <CardHeader>
               <CardTitle>{dict.donor.photoTitle}</CardTitle>

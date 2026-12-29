@@ -1,26 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="96" fill="#0F5132" />
-  <rect
-    x="32"
-    y="32"
-    width="448"
-    height="448"
-    rx="72"
-    stroke="#ECFDF5"
-    stroke-opacity="0.22"
-    stroke-width="10"
-  />
-  <path
-    d="M256 90C185.3 90 128 147.3 128 218C128 292.9 202.2 374.8 244.7 418.7C250.9 425.1 261.1 425.1 267.3 418.7C309.8 374.8 384 292.9 384 218C384 147.3 326.7 90 256 90Z"
-    fill="#FAFAF7"
-  />
-  <path d="M172.8 237H339.2A83.2 83.2 0 0 1 172.8 237Z" fill="#0F5132" />
-  <rect x="166" y="221" width="180" height="19" rx="9.5" fill="#0F5132" />
-  <path d="M256 211C256 164 292 138 326 143C322 182 294 211 256 211Z" fill="#C2410C" />
-  <path
-    d="M251 211C244.5 182 224 162.5 197 164"
-    stroke="#0F5132"
-    stroke-width="19"
-    stroke-linecap="round"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 60 60" fill="#fffbed" role="img" aria-label="PanganRescue">
+  <rect x="-8" y="-8" width="60" height="60" rx="13" fill="#103d2c"/><path fill-rule="evenodd" d="M1.5 20h41a20.5 20.5 0 0 1-17.1 17.8L22 42l-3.4-4.2A20.5 20.5 0 0 1 1.5 20ZM13.47 25.86Q22 35.86 30.53 25.86A1.35 1.35 0 0 0 28.47 24.14Q22 31.75 15.53 24.14A1.35 1.35 0 0 0 13.47 25.86Z"/>
+  <path d="M20 17C10 17 4.5 11.6 4 4.4 13 4 20 7.5 20 17Z"/>
+  <path fill="#ffd04e" d="M23 17C23 6 29.4 1 39 1c-.4 9.4-5.4 15.8-16 16Z"/>
 </svg>

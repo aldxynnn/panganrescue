@@ -86,6 +86,8 @@ test.describe("WCAG 2.1 AA Accessibility Audit", () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(route, { waitUntil: "domcontentloaded" });
 
+      if (route === "/rescue")
+        await page.getByTestId("mobile-view-toggle").getByRole("button").nth(1).click();
       if (route === "/" || route === "/rescue") {
         await expect(page.locator('[data-testid="rescue-map-region"] canvas').first()).toBeVisible({
           timeout: 15_000,

@@ -25,9 +25,9 @@ export function PrivacyContent() {
         </p>
       </div>
 
-      <div id="terms" className="space-y-4">
+      <div className="space-y-4">
         {dict.privacy.sections.map((section) => (
-          <Card key={section.title} className="min-w-0">
+          <Card id={section.id} key={section.id} className="min-w-0 scroll-mt-6">
             <CardContent className="space-y-2 p-5">
               <h2 className="text-base font-semibold tracking-tight text-ink-primary">
                 {section.title}

@@ -10,14 +10,14 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState, Suspense } from "react";
 import { useForm } from "react-hook-form";
 import { PanganRescueLogo } from "@/components/features/brand/pangan-rescue-logo";
 import { LanguageToggle } from "@/components/features/layout/language-toggle";
 import { LocationPinPicker } from "@/components/features/map/location-pin-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_SEARCH_COORDINATES } from "@/lib/domain/matching";
@@ -28,8 +28,15 @@ import { ORGANIZATION_TYPES, registerSchema, type RegisterInput } from "@/lib/va
 import type { PublicSignupRole } from "@/types/database";
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <Registration />
+    </Suspense>
+  );
+}
+function Registration() {
+  const params = useSearchParams();
   const { dict } = useI18n();
-  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
 
@@ -72,8 +79,8 @@ export default function RegisterPage() {
       email: "",
       password: "",
       confirmPassword: "",
-      role: "recipient",
-      organizationType: "street_outreach",
+      role: params.get("role") === "donor" ? "donor" : "recipient",
+      organizationType: params.get("role") === "donor" ? "restaurant" : "street_outreach",
       organizationName: "",
       phone: "",
       address: "",
@@ -129,8 +136,7 @@ export default function RegisterPage() {
           // Non-fatal: handle_new_user() trigger also populates location from user metadata.
         }
 
-        router.push("/dashboard");
-        router.refresh();
+        window.location.replace("/dashboard");
         return;
       }
 
@@ -153,19 +159,19 @@ export default function RegisterPage() {
           </Link>
           <div className="flex items-center gap-2.5">
             <LanguageToggle />
-            <Link href="/" className="hidden sm:inline-flex">
+            <Link href="/" className="hidden sm:inline-flex lg:hidden">
               <PanganRescueLogo size="sm" />
             </Link>
           </div>
         </div>
 
-        <Card className="min-w-0">
+        <Card className="pr-auth-form min-w-0">
           <CardHeader>
             <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/20 bg-brand-mint px-2.5 py-0.5 text-xs font-semibold text-brand">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {dict.auth.registerBadge}
             </div>
-            <CardTitle className="text-xl">{dict.auth.registerTitle}</CardTitle>
+            <h1>{dict.auth.registerTitle}</h1>
             <CardDescription>{dict.auth.registerSubtitle}</CardDescription>
           </CardHeader>
 

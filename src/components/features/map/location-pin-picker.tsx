@@ -41,7 +41,7 @@ export function LocationPinPicker({
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const skipNextSearchRef = useRef<boolean>(false);
+  const skipNextSearchRef = useRef<boolean>(Boolean(address));
   const onCoordinatesChangeRef = useRef(onCoordinatesChange);
   const onAddressChangeRef = useRef(onAddressChange);
 

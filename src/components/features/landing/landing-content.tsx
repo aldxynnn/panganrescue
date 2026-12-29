@@ -1,10 +1,9 @@
 "use client";
-
-import { ArrowRight, BarChart3, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, MapPin } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { LiveRescuePreview } from "@/components/features/landing/live-rescue-preview";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { LiveRescuePreview } from "./live-rescue-preview";
 import { formatImpactMetric } from "@/lib/domain/matching";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { NearbySurplusListing } from "@/services/matching";
@@ -14,147 +13,292 @@ export interface LandingContentProps {
   totals: PublicImpactTotals;
   displayedUrgentCount: number;
   listings: readonly NearbySurplusListing[];
-  listingsSource: "supabase" | "demo";
+  listingsSource: "demo" | "supabase";
   initialNowIso: string;
+  authenticated: boolean;
+  canDonate: boolean;
+  impactDemo: boolean;
 }
-
 export function LandingContent({
   totals,
   displayedUrgentCount,
   listings,
   listingsSource,
   initialNowIso,
+  authenticated,
+  canDonate,
+  impactDemo,
 }: LandingContentProps) {
-  const { dict } = useI18n();
-
-  const telemetryItems = [
-    {
-      key: "portions",
-      label: dict.landing.kpiPortions,
-      value: formatImpactMetric(totals.total_portions, "portions"),
-      unit: dict.common.portionsUnit,
-      accent: false,
-    },
-    {
-      key: "weight",
-      label: dict.landing.kpiWeight,
-      value: formatImpactMetric(totals.total_weight_kg, "weight"),
-      unit: "kg",
-      accent: false,
-    },
-    {
-      key: "co2",
-      label: dict.landing.kpiCo2,
-      value: formatImpactMetric(totals.total_co2_saved_kg, "co2"),
-      unit: "kg CO2e",
-      accent: false,
-    },
-    {
-      key: "rescues",
-      label: dict.landing.kpiRescues,
-      value: formatImpactMetric(totals.total_rescues, "count"),
-      unit: `${displayedUrgentCount} ${dict.landing.urgentActiveSuffix}`,
-      accent: displayedUrgentCount > 0,
-    },
-  ] as const;
-
+  const { dict, locale } = useI18n(),
+    id = locale === "id";
+  const [scene, setScene] = useState(0);
+  const [packages, setPackages] = useState(1);
+  const portions = packages * 12;
+  const story = id
+    ? [
+        [
+          "Dapur Menteng",
+          "Setiap porsi",
+          "punya tujuan.",
+          "Salurkan makanan berlebih ke komunitas terdekat. Pantau perjalanannya sampai diterima.",
+          "Dari dapur",
+          "Bagikan makanan",
+        ],
+        [
+          "Dalam perjalanan",
+          "Menuju",
+          "Cikini.",
+          "Setelah memeriksa makanan dan memindai kode jemput, kurir membawa " +
+            portions +
+            " porsi ke Komunitas Cikini.",
+          "Di perjalanan",
+          "Ikuti pengantaran",
+        ],
+        [
+          "Komunitas Cikini",
+          portions + " porsi",
+          "sudah sampai.",
+          "Dapur Menteng menerima bukti penyaluran. " +
+            (36 - portions
+              ? "Sisa " + (36 - portions) + " porsi masih bisa dibagikan."
+              : "Seluruh porsi sudah diterima."),
+          "Sampai tujuan",
+          "Lihat bukti",
+        ],
+      ]
+    : [
+        [
+          "Menteng Kitchen",
+          "Every portion",
+          "has a purpose.",
+          "Share surplus food with a nearby community. Follow its journey from kitchen to handover.",
+          "The kitchen",
+          "Share food",
+        ],
+        [
+          "On the road",
+          "On the way",
+          "to Cikini.",
+          "After checking the food and scanning the pickup code, a courier sets off with " +
+            portions +
+            " portions for Cikini.",
+          "In transit",
+          "Follow delivery",
+        ],
+        [
+          "Cikini community",
+          portions + " portions",
+          "delivered.",
+          "The kitchen gets proof of delivery. " +
+            (36 - portions
+              ? 36 - portions + " portions are still available."
+              : "All portions have been delivered."),
+          "Delivered",
+          "View receipt",
+        ],
+      ];
+  const [location, title, accent, copy, , cta] = story[scene]!;
+  const stats = [
+    [dict.landing.kpiPortions, formatImpactMetric(totals.total_portions, "portions")],
+    [dict.landing.kpiWeight, formatImpactMetric(totals.total_weight_kg, "weight") + " kg"],
+    [dict.landing.kpiCo2, formatImpactMetric(totals.total_co2_saved_kg, "co2") + " kg"],
+    [dict.landing.kpiRescues, formatImpactMetric(totals.total_rescues, "count")],
+  ];
   return (
-    <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 space-y-10 px-4 py-8 sm:px-6 sm:py-12">
-      {/* Editorial Dispatch Hero + Hairline Telemetry Ledger */}
-      <section className="space-y-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="min-w-0 max-w-2xl space-y-3">
-            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-              <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
-              <span>{dict.landing.heroBadge}</span>
-            </p>
-            <h1 className="font-display text-3xl font-semibold leading-[1.12] tracking-tight text-ink-primary sm:text-4xl">
-              {dict.landing.heroTitle}
-            </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-ink-secondary sm:text-base">
-              {dict.landing.heroLead}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link href="/rescue">
-                <MapPin className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                {dict.landing.openLiveMap}
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/impact">
-                <BarChart3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                {dict.landing.liveImpactLedger}
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Architectural Hairline Telemetry Strip (No Floating Card Soup) */}
-        <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-          {telemetryItems.map((item, idx) => (
-            <div
-              key={item.key}
-              className={`min-w-0 p-4 sm:p-5 ${idx % 2 === 1 ? "border-l border-border lg:border-l-0" : ""}`}
-            >
-              <p className="text-xs font-medium text-ink-secondary">{item.label}</p>
-              <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                <span className="font-mono text-2xl font-bold tracking-tight text-ink-primary tabular-nums sm:text-3xl">
-                  {item.value}
-                </span>
-                {item.accent ? (
-                  <Badge variant="terracotta" className="font-mono text-xs">
-                    {item.unit}
-                  </Badge>
-                ) : (
-                  <span className="font-mono text-xs text-ink-secondary">{item.unit}</span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Interactive Corridor Map & Live Queue Preview */}
-      <section aria-label={dict.landing.previewAria} className="min-w-0">
-        <LiveRescuePreview
-          listings={listings}
-          source={listingsSource}
-          initialNowIso={initialNowIso}
+    <main>
+      <section className="pr-film" aria-label={id ? "Perjalanan makanan" : "A meal's journey"}>
+        <Image
+          key={scene}
+          src={"/brand/" + ["kitchen", "ride", "arrival"][scene] + ".webp"}
+          alt=""
+          fill
+          priority={scene === 0}
+          sizes="100vw"
+          unoptimized
+          className="pr-scene"
         />
-      </section>
-
-      {/* Editorial Numbered Operational Flow (Flat Hairlines, Zero Icon-Card Cliché) */}
-      <section
-        aria-label={dict.landing.workflowAria}
-        className="border-t border-border pt-8 sm:pt-10"
-      >
-        <div className="grid gap-8 md:grid-cols-3 md:gap-10">
-          {dict.landing.steps.map((item, idx) => (
-            <div key={item.step} className="min-w-0 space-y-2.5">
-              <div className="flex items-center gap-3">
-                <span
-                  className={
-                    idx === 0
-                      ? "font-mono text-xs font-semibold uppercase tracking-wider text-brand-terracotta"
-                      : "font-mono text-xs font-semibold uppercase tracking-wider text-brand"
+        <div className="pr-frame">
+          <div className="pr-intro" aria-live="polite" key={scene}>
+            <div className="pr-locator">
+              <MapPin size={16} aria-hidden />
+              {location}
+              <span /> {["16.00", "16.24", "16.42"][scene]} WIB
+            </div>
+            <h1>
+              {title} <br />
+              <em>
+                {accent}
+                <svg aria-hidden viewBox="0 0 190 15" preserveAspectRatio="none">
+                  <path
+                    d="M4 12 Q85 -2 185 8"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
+              </em>
+            </h1>
+            <p>{copy}</p>
+            <div className="pr-acts">
+              {scene === 1 ? (
+                <button className="pr-yellow" onClick={() => setScene(2)}>
+                  {cta}
+                  <ArrowRight size={19} />
+                </button>
+              ) : (
+                <Link
+                  className="pr-yellow"
+                  href={
+                    scene === 2
+                      ? "#jejak"
+                      : authenticated
+                        ? canDonate
+                          ? "/dashboard/listings/new"
+                          : "/dashboard"
+                        : "/register?role=donor"
                   }
                 >
-                  {dict.landing.stepPrefix} {item.step}
-                </span>
-                <span className="h-px flex-1 bg-border" aria-hidden="true" />
-              </div>
-              <h2 className="text-base font-semibold tracking-tight text-ink-primary">
-                {item.title}
-              </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary">{item.detail}</p>
+                  {scene === 0 && authenticated && !canDonate ? dict.nav.console : cta}
+                  <ArrowRight size={19} />
+                </Link>
+              )}
+              <Link href="/rescue">
+                <MapPin size={17} />
+                {id ? "Cari makanan" : "Find food"}
+              </Link>
             </div>
-          ))}
+          </div>
+          <div className="pr-steps">
+            {story.map((slide, i) => (
+              <button type="button" key={i} aria-pressed={scene === i} onClick={() => setScene(i)}>
+                <i>0{i + 1}</i>
+                {slide[4]}
+              </button>
+            ))}
+            <div className="pr-arrows">
+              <button
+                aria-label={id ? "Sebelumnya" : "Previous"}
+                onClick={() => setScene((scene + 2) % 3)}
+              >
+                <ArrowLeft />
+              </button>
+              <button
+                aria-label={id ? "Berikutnya" : "Next"}
+                onClick={() => setScene((scene + 1) % 3)}
+              >
+                <ArrowRight />
+              </button>
+            </div>
+          </div>
         </div>
       </section>
+      <div className="pr-page">
+        <section id="cara-kerja" className="pr-explain">
+          <div>
+            <p className="pr-kicker">{id ? "Cara kerja" : "How it works"}</p>
+            <h2>
+              {id ? "Satu dapur," : "One kitchen,"}{" "}
+              <em>{id ? "banyak penerima." : "many tables."}</em>
+            </h2>
+            <p className="max-w-md text-ink-secondary">
+              {id
+                ? "Misalnya, Dapur Menteng membagikan 36 porsi nasi ayam dalam tiga paket. Pilih berapa paket yang diterima Komunitas Cikini."
+                : "For example, Menteng Kitchen shares 36 portions in three batches. Choose how many batches the Cikini community receives."}
+            </p>
+            <div className="my-5 flex flex-wrap gap-2">
+              {[1, 2, 3].map((n) => (
+                <button
+                  className="pr-choice"
+                  key={n}
+                  aria-pressed={packages === n}
+                  onClick={() => setPackages(n)}
+                >
+                  {n} {id ? "paket" : n === 1 ? "batch" : "batches"}
+                </button>
+              ))}
+            </div>
+            <p className="mb-6 text-sm font-semibold" aria-live="polite">
+              {36 - portions} {id ? "porsi masih tersedia" : "portions remaining"}
+            </p>
+            <Link href="/rescue" className="inline-flex items-center gap-2 font-bold text-brand">
+              {id ? "Cari makanan terdekat" : "Find food nearby"}
+              <ArrowUpRight size={18} />
+            </Link>
+          </div>
+          <article id="jejak" className="pr-ticket">
+            <div className="flex items-center justify-between">
+              <span className="pr-kicker">
+                <CheckCircle2 size={16} />
+                {id ? "Contoh bukti" : "Sample receipt"}
+              </span>
+              <span>PR · 0036</span>
+            </div>
+            <h3>
+              {portions} <em>{dict.common.portionsUnit}</em>
+            </h3>
+            <p>{id ? "Nasi ayam bakar" : "Grilled chicken rice"}</p>
+            <hr />
+            <dl>
+              {[
+                [id ? "Dari" : "From", story[0]![0]],
+                [id ? "Penerima" : "Recipient", story[2]![0]],
+                [id ? "Dijemput" : "Picked up", "16.24 WIB"],
+                [id ? "Diterima" : "Received", "16.42 WIB"],
+              ].map(([key, value]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        </section>
+        <section className="pr-band">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <h2>
+              {id ? "Meja" : "Food"} <em>{id ? "berbagi." : "near you."}</em>
+            </h2>
+            <Link
+              className="inline-flex items-center gap-2 text-sm font-bold text-brand"
+              href="/rescue"
+            >
+              {dict.landing.openLiveMap}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          <LiveRescuePreview
+            listings={listings}
+            source={listingsSource}
+            initialNowIso={initialNowIso}
+          />
+        </section>
+        <section className="pr-band">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2>
+              {id ? "Dampak" : "Our"} <em>{id ? "bersama." : "impact."}</em>
+            </h2>
+            <Link href="/impact" className="inline-flex items-center gap-2 font-bold text-brand">
+              {dict.landing.liveImpactLedger}
+              <ArrowUpRight size={17} />
+            </Link>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
+            {stats.map(([label, value]) => (
+              <div key={label} className="border-t pt-5">
+                <strong className="font-display text-3xl font-semibold tracking-tight md:text-4xl">
+                  {value}
+                </strong>
+                <p className="mt-1 text-sm text-ink-secondary">{label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-5 text-xs font-semibold text-ink-secondary">
+            {impactDemo && (id ? "Data contoh · " : "Sample data · ")}
+            {displayedUrgentCount} {dict.landing.urgentActiveSuffix}
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

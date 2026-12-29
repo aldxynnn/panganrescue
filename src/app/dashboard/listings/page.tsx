@@ -4,7 +4,7 @@ import { requirePageRole } from "@/lib/auth/page-guard";
 export const dynamic = "force-dynamic";
 
 export default async function DonorListingsPage() {
-  await requirePageRole(["donor", "admin"]);
+  const { profile } = await requirePageRole(["donor", "admin"]);
 
-  return <DonorListingsView />;
+  return <DonorListingsView admin={profile.role === "admin"} />;
 }

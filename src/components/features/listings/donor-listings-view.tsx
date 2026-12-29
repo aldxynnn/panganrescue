@@ -17,6 +17,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { MealPhoto } from "@/components/features/brand/meal-photo";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import { HandoverQrCard } from "@/components/features/qr/handover-qr-card";
 import {
@@ -75,11 +76,13 @@ function formatTimestamp(iso: string, locale: Locale): string {
 }
 
 export interface DonorListingsViewProps {
+  admin?: boolean;
   initialDemoListings?: EnrichedSurplusListing[];
   demoMode?: boolean;
 }
 
 export function DonorListingsView({
+  admin = false,
   initialDemoListings,
   demoMode = false,
 }: DonorListingsViewProps = {}) {
@@ -102,10 +105,12 @@ export function DonorListingsView({
   ];
 
   const listingsQuery = useQuery({
-    queryKey: ["listings", "mine", demoMode ? "demo" : "live"],
+    queryKey: ["listings", admin ? "all" : "mine", demoMode ? "demo" : "live"],
     enabled: !demoMode,
     queryFn: async () => {
-      const response = await fetch("/api/listings?mine=true&include_expired=true&limit=100");
+      const response = await fetch(
+        "/api/listings?mine=true&include_expired=true&limit=100" + (admin ? "&scope=all" : ""),
+      );
       const json = (await response.json()) as {
         listings?: EnrichedSurplusListing[];
         error?: { message?: string };
@@ -136,6 +141,7 @@ export function DonorListingsView({
     }
   }
 
+  const [cancelTarget, setCancelTarget] = useState<EnrichedSurplusListing | null>(null);
   const cancelListingMutation = useMutation({
     mutationFn: async (listingId: string) => {
       const response = await fetch(`/api/listings/${listingId}`, {
@@ -186,10 +192,10 @@ export function DonorListingsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand">
-            {dict.donor.eyebrow}
+            {admin ? dict.common.roles.admin : dict.donor.eyebrow}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-primary">
-            {dict.donor.title}
+            {admin ? dict.nav.listingsAdmin : dict.donor.title}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">{dict.donor.subtitle}</p>
         </div>
@@ -299,6 +305,9 @@ export function DonorListingsView({
                     return (
                       <tr key={item.id} className="hover:bg-subtle/40">
                         <td className="px-4 py-3.5">
+                          <div className="pr-thumb">
+                            <MealPhoto meal={item} sizes="54px" illustration="" />
+                          </div>
                           <p className="font-semibold text-ink-primary">{item.title}</p>
                           <p className="mt-0.5 text-xs text-ink-secondary">
                             {categoryLabel} • {dict.common.storageShort[item.storage_type]} •{" "}
@@ -312,7 +321,13 @@ export function DonorListingsView({
                           <div className="text-ink-secondary">{item.weight_kg.toFixed(1)} kg</div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <LiveCountdownBadge safeUntil={item.safe_until} />
+                          {isClosedOrDelivered ? (
+                            <span className="text-xs text-ink-secondary">
+                              {formatTimestamp(item.safe_until, locale)}
+                            </span>
+                          ) : (
+                            <LiveCountdownBadge safeUntil={item.safe_until} />
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <Badge
@@ -344,7 +359,7 @@ export function DonorListingsView({
                                 variant="outline"
                                 size="sm"
                                 disabled={cancelListingMutation.isPending}
-                                onClick={() => cancelListingMutation.mutate(item.id)}
+                                onClick={() => setCancelTarget(item)}
                               >
                                 <Ban
                                   className="h-3.5 w-3.5"
@@ -436,8 +451,11 @@ export function DonorListingsView({
               return (
                 <Card key={item.id} className="min-w-0">
                   <CardContent className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="pr-thumb">
+                        <MealPhoto meal={item} sizes="54px" illustration="" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
                         <p className="break-words text-sm font-semibold text-ink-primary">
                           {item.title}
                         </p>
@@ -468,7 +486,13 @@ export function DonorListingsView({
                         {item.quantity_portions} {dict.common.portionsUnit} (
                         {item.weight_kg.toFixed(1)} kg)
                       </span>
-                      <LiveCountdownBadge safeUntil={item.safe_until} />
+                      {isClosedOrDelivered ? (
+                        <span className="text-xs text-ink-secondary">
+                          {formatTimestamp(item.safe_until, locale)}
+                        </span>
+                      ) : (
+                        <LiveCountdownBadge safeUntil={item.safe_until} />
+                      )}
                     </div>
 
                     {hasClaimQr || canCancel || isClosedOrDelivered ? (
@@ -491,7 +515,7 @@ export function DonorListingsView({
                             size="sm"
                             className="flex-1"
                             disabled={cancelListingMutation.isPending}
-                            onClick={() => cancelListingMutation.mutate(item.id)}
+                            onClick={() => setCancelTarget(item)}
                           >
                             <Ban className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             {dict.donor.cancelListing}
@@ -551,6 +575,39 @@ export function DonorListingsView({
       )}
 
       {/* Donor Handover QR Modal */}
+      <Dialog
+        open={!!cancelTarget}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {locale === "id" ? "Batalkan donasi ini?" : "Cancel this donation?"}
+            </DialogTitle>
+            <DialogDescription>
+              {cancelTarget?.title} · {cancelTarget?.quantity_portions} {dict.common.portionsUnit}.{" "}
+              {locale === "id"
+                ? "Makanan ini tidak akan terlihat lagi oleh penerima."
+                : "Recipients will no longer see this offer."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelTarget(null)}>
+              {locale === "id" ? "Kembali" : "Go back"}
+            </Button>
+            <Button
+              onClick={() => {
+                if (cancelTarget) cancelListingMutation.mutate(cancelTarget.id);
+                setCancelTarget(null);
+              }}
+            >
+              {dict.donor.cancelListing}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={selectedQrListing !== null}
         onOpenChange={(open) => {

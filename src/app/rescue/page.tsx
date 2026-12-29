@@ -16,9 +16,8 @@ import type { UserRole } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Live Surplus Rescue Map",
-  description:
-    "Explore real-time surplus food availability across Jakarta, Tangerang, and Bandung with PostGIS radius matching.",
+  title: "Meja berbagi",
+  description: "Cari makanan yang tersedia di sekitar Anda dan lihat batas waktu pengambilannya.",
 };
 
 async function loadPublicRescueInitialState(): Promise<{

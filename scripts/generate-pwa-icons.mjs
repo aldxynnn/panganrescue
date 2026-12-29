@@ -33,7 +33,7 @@ async function main() {
       await page.close();
     }
 
-    // 2. Maskable 512x512 icon (full-bleed #0F5132 canvas with mark scaled to 76% safe zone)
+    // 2. Maskable 512x512 icon (full-bleed #103D2C canvas with mark scaled to 76% safe zone)
     const maskablePage = await browser.newPage({
       viewport: { width: 512, height: 512 },
       deviceScaleFactor: 1,
@@ -42,7 +42,7 @@ async function main() {
     await maskablePage.setContent(`
       <!doctype html>
       <html>
-        <body style="margin:0;padding:0;background:#0F5132;width:512px;height:512px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+        <body style="margin:0;padding:0;background:#103D2C;width:512px;height:512px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
           <div style="width:388px;height:388px;">${svgMarkup}</div>
         </body>
       </html>
