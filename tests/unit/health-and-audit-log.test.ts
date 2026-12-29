@@ -1,3 +1,4 @@
+import packageInfo from "../../package.json";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import {
@@ -74,6 +75,7 @@ describe("/api/health Contract & Zero-Secret Guarantees", () => {
       isConfigured: () => true,
       isServiceRoleConfigured: () => true,
       cronSecret: secretCron,
+      demoReseedEnabled: true,
       geminiApiKey: secretGemini,
       geminiModel: "gemini-2.5-flash",
       probePostgis: async () => ({
@@ -89,6 +91,7 @@ describe("/api/health Contract & Zero-Secret Guarantees", () => {
     const parsed = healthResponseSchema.safeParse(health);
     expect(parsed.success).toBe(true);
     expect(health.status).toBe("healthy");
+    expect(health.version).toBe(packageInfo.version);
     expect(health.database.connected).toBe(true);
     expect(health.database.postgisLatencyMs).toBe(14.35);
     expect(health.database.activeListingsCount).toBe(8);

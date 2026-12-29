@@ -1,6 +1,6 @@
 # PanganRescue — Architecture & Engineering Standards
 
-This document defines the technical architecture, database migrations, security guardrails, observability conventions, and repository standards for **PanganRescue v2.0.0** (Web App + Installable Mobile-First PWA).
+This document defines the technical architecture, database migrations, security guardrails, observability conventions, and repository standards for **PanganRescue** (Web App + Installable Mobile-First PWA).
 
 ## 1. Product Model
 
@@ -19,7 +19,7 @@ PanganRescue is a real-time food surplus rescue and redistribution platform serv
 - **AI, QR & Reporting:** Google Gemini Vision API (deterministic heuristic fallback), `jsqr` + WebRTC camera modal, `qrcode.react`, `jspdf` ESG/CSR PDF certificates
 - **Backend & Geospatial:** Supabase (PostgreSQL + **PostGIS** `geography(Point, 4326)` GiST indexes + Supabase Auth + Realtime + Storage + `FORCE RLS` + SQL RPCs)
 - **Client State & Validation:** TanStack Query v5, React Hook Form, Zod v4 configured with `jitless: true` (`src/lib/zod.ts`)
-- **Quality & DevOps:** Vitest (`108` unit tests / `17` files), Playwright (`28` E2E, CSP, and `@axe-core/playwright` WCAG 2.1 AA tests), ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
+- **Quality & DevOps:** Vitest, Playwright with axe-core, ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
 
 ## 3. Repository Structure
 
@@ -31,11 +31,11 @@ panganrescue/
 │   └── workflows/ci.yml            # Lint, typecheck, unit test, format, build, E2E + a11y
 ├── docs/
 │   ├── ARCHITECTURE.md             # System architecture, migrations, and security model
-│   └── screenshots/                # High-DPI Playwright product screenshots
+│   └── screenshots/                # Desktop and mobile product screenshots
 ├── public/                         # PWA manifest, icons, service worker, static assets
 ├── supabase/
-│   ├── migrations/                 # Ordered SQL migrations (001 through 008)
-│   └── seed.sql                    # Realistic Jabodetabek & Bandung demo dataset
+│   ├── migrations/                 # Run SQL migrations in filename order
+│   └── seed.sql                    # Isolated test data with opt-in demo sign-in
 ├── src/
 │   ├── app/                        # App Router pages (/, /rescue, /impact, /engineering, /demo, /dashboard, /privacy) & /api/* handlers
 │   ├── components/
@@ -43,7 +43,7 @@ panganrescue/
 │   │   └── features/               # Domain UI (map, countdown, qr-scanner, ai-vision, esg, engineering, admin-audit)
 │   ├── lib/
 │   │   ├── auth/                   # Page guards (redirect), API guards (JSON 401/403), constant-time cron guard
-│   │   ├── cron/                   # Secured 4-hour demo corridor auto-reseed orchestrator
+│   │   ├── cron/                   # Opt-in demo refresh (disabled by default)
 │   │   ├── domain/                 # Pure business logic (expiry, CO2, matching, clustering, geofence POD, route ETA, AI fallback, health, concurrency simulator, ESG, WhatsApp)
 │   │   ├── i18n/                   # Zero-flicker server/client ID | EN dictionaries & provider
 │   │   ├── observability/          # PII-redacted structured JSON logger
@@ -55,7 +55,8 @@ panganrescue/
 │   ├── services/                   # Data-access & mutation service layer
 │   └── types/                      # Supabase & domain TypeScript types
 ├── tests/
-│   ├── unit/                       # 17 Vitest suites (108 tests)
+│   ├── unit/                       # Vitest unit and API tests
+│   ├── integration/                # Database assertions in rollback-only transactions
 │   └── e2e/                        # Playwright critical flows, CSP, axe-core WCAG 2.1 AA, screenshot suite
 ├── CHANGELOG.md
 ├── SECURITY.md
@@ -63,20 +64,23 @@ panganrescue/
 └── README.md
 ```
 
-## 4. Database Migrations & Data Layer (`001`–`008`)
+## 4. Database migrations and data access
 
 All database schema changes are versioned in `supabase/migrations/` and strictly adhere to PostgreSQL least-privilege patterns (explicit `search_path`, scalar `(select auth.uid())`, explicit `TO` clauses, and `FORCE ROW LEVEL SECURITY`):
 
-| Migration                                | Purpose & Architectural Contracts                                                                                                                                                                                                                                                                                                                                                                                                     |
-| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `001_initial_schema.sql`                 | Enables `postgis`; defines `profiles`, `surplus_listings`, `claims`, `impact_events`; GiST spatial indexes; partial unique index `claims_one_active_per_listing_idx`; `claim_surplus_listing()` with `SELECT ... FOR UPDATE`.                                                                                                                                                                                                         |
-| `002_handover_and_storage.sql`           | Configures `listing-images` bucket & storage RLS; adds atomic courier assignment, pickup confirmation (3-point safety checklist + QR code), delivery confirmation, and cancellation RPCs.                                                                                                                                                                                                                                             |
-| `003_geospatial_matching_and_impact.sql` | Adds `find_nearby_surplus_listings()` (`ST_DWithin`, urgent-first ranking), zero-PII `get_public_impact_summary()`, and Realtime publication for `surplus_listings` and `claims`.                                                                                                                                                                                                                                                     |
-| `004_rls_hardening.sql`                  | Introduces non-recursive `private.current_user_role()` helper, revokes direct client mutations on `claims`, adds `private.guard_surplus_listing_update()` expiry lock trigger, and isolates counterparty `profiles` PII.                                                                                                                                                                                                              |
-| `005_auto_reseed_demo.sql`               | Adds `reseed_demo_corridor_listings()` restricted exclusively to `service_role` to purge junk test records, expire stale rows, and keep `>= 6` corridor listings fresh via 4-hour Vercel Cron.                                                                                                                                                                                                                                        |
-| `006_profile_signup_location.sql`        | Upgrades `handle_new_user()` trigger to validate and store `geography(Point, 4326)` signup coordinates captured via the Register Map Pin Picker.                                                                                                                                                                                                                                                                                      |
-| `007_pod_geofence.sql`                   | Adds `pod_lat`, `pod_lng`, `pod_distance_m`, and `pod_geofence_verified` columns + range/pairing constraints to `claims`; scopes courier/recipient POD uploads to `<auth.uid()>` folder; upgrades `confirm_claim_delivery()` with server-authoritative PostGIS `<= 250 m` geofence check.                                                                                                                                             |
-| `008_audit_logs_and_showcase.sql`        | Creates append-only `public.audit_logs` with `FORCE ROW LEVEL SECURITY` (admin-only `SELECT`, zero client writes) and automatic zero-PII triggers (`listing.created`, `claim.*`, `profile.verified`, `system.demo_reseed`); adds public read-only `get_system_health_telemetry()` RPC; creates isolated `private.concurrency_simulation_slots` scratch table and `service_role`-only `FOR UPDATE` lock-probe RPCs for `/engineering`. |
+| Migration                                                    | Purpose & Architectural Contracts                                                                                                                                                                                                                                                                                                                                                                                                     |
+| :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `001_initial_schema.sql`                                     | Enables `postgis`; defines `profiles`, `surplus_listings`, `claims`, `impact_events`; GiST spatial indexes; partial unique index `claims_one_active_per_listing_idx`; `claim_surplus_listing()` with `SELECT ... FOR UPDATE`.                                                                                                                                                                                                         |
+| `002_handover_and_storage.sql`                               | Configures `listing-images` bucket & storage RLS; adds atomic courier assignment, pickup confirmation (3-point safety checklist + QR code), delivery confirmation, and cancellation RPCs.                                                                                                                                                                                                                                             |
+| `003_geospatial_matching_and_impact.sql`                     | Adds `find_nearby_surplus_listings()` (`ST_DWithin`, urgent-first ranking), zero-PII `get_public_impact_summary()`, and Realtime publication for `surplus_listings` and `claims`.                                                                                                                                                                                                                                                     |
+| `004_rls_hardening.sql`                                      | Introduces non-recursive `private.current_user_role()` helper, revokes direct client mutations on `claims`, adds `private.guard_surplus_listing_update()` expiry lock trigger, and isolates counterparty `profiles` PII.                                                                                                                                                                                                              |
+| `005_auto_reseed_demo.sql`                                   | Adds `reseed_demo_corridor_listings()` restricted exclusively to `service_role` to purge junk test records, expire stale rows, and keep `>= 6` corridor listings fresh via 4-hour Vercel Cron.                                                                                                                                                                                                                                        |
+| `006_profile_signup_location.sql`                            | Upgrades `handle_new_user()` trigger to validate and store `geography(Point, 4326)` signup coordinates captured via the Register Map Pin Picker.                                                                                                                                                                                                                                                                                      |
+| `007_pod_geofence.sql`                                       | Adds `pod_lat`, `pod_lng`, `pod_distance_m`, and `pod_geofence_verified` columns + range/pairing constraints to `claims`; scopes courier/recipient POD uploads to `<auth.uid()>` folder; upgrades `confirm_claim_delivery()` with server-authoritative PostGIS `<= 250 m` geofence check.                                                                                                                                             |
+| `008_audit_logs_and_showcase.sql`                            | Creates append-only `public.audit_logs` with `FORCE ROW LEVEL SECURITY` (admin-only `SELECT`, zero client writes) and automatic zero-PII triggers (`listing.created`, `claim.*`, `profile.verified`, `system.demo_reseed`); adds public read-only `get_system_health_telemetry()` RPC; creates isolated `private.concurrency_simulation_slots` scratch table and `service_role`-only `FOR UPDATE` lock-probe RPCs for `/engineering`. |
+| `009_split_portions.sql`                                     | Under the listing row lock, a partial claim reserves only its share of portions and weight. A new available listing receives the balance with the same location, image, notes, category, storage and expiry. A stale claim against the first ID fails. Each batch has a separate handover.                                                                                                                                            |
+| `20261229094509_isolate_demo_activity_and_guard_postgis.sql` | Excludes the three fixed demo receipts from impact reporting and blocks direct PostgREST access to the PostGIS reference table in public. The hook leaves application queries intact.                                                                                                                                                                                                                                                 |
+| `20261229095313_align_verified_delivery_counts.sql`          | Counts the same deliveries in the health check and the impact report.                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## 5. Security, Concurrency & Reliability Guardrails (Non-Negotiable)
 

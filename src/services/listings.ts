@@ -256,7 +256,7 @@ export async function listSurplusListings(
   let builder = supabase
     .from("surplus_listings")
     .select("*")
-    .order("safe_until", { ascending: true })
+    .order(isMine ? "created_at" : "safe_until", { ascending: !isMine })
     .limit(limit);
 
   if (isMine && options.donorId) {

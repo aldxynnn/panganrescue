@@ -26,6 +26,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       env: {
         ...process.env,
         PANGANRESCUE_FORCE_DEMO: "true",
+        PANGANRESCUE_PUBLIC_DEMO_PASSWORD: "playwright-fixture",
         NEXT_PUBLIC_SUPABASE_URL: "",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
         NEXT_PUBLIC_APP_URL: BASE_URL,

@@ -8,9 +8,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy & Terms",
+  title: "Privasi dan syarat penggunaan",
   description:
-    "Zero-PII public transparency ledger, PostGIS coordinate usage, food safety compliance, and operational terms for PanganRescue.",
+    "Pelajari cara PanganRescue menggunakan informasi akun dan lokasi untuk menyalurkan makanan.",
 };
 
 async function hasSignedInSession(): Promise<boolean> {

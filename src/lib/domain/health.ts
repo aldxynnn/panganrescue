@@ -1,3 +1,4 @@
+import packageInfo from "../../../package.json";
 import { z } from "@/lib/zod";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/domain/ai-food-analysis";
 import { POD_GEOFENCE_RADIUS_METERS } from "@/lib/domain/pod-geofence";
@@ -58,6 +59,7 @@ export interface HealthDependencies {
   isConfigured?: () => boolean;
   isServiceRoleConfigured?: () => boolean;
   cronSecret?: string;
+  demoReseedEnabled?: boolean;
   geminiApiKey?: string;
   geminiModel?: string;
   probePostgis?: () => Promise<PostgisProbeOutcome>;
@@ -150,7 +152,10 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     DEFAULT_GEMINI_MODEL;
   const now = (deps.now ?? (() => new Date()))();
 
-  const cronEnabled = Boolean(cronSecret?.trim()) && checkServiceRole();
+  const cronEnabled =
+    (deps.demoReseedEnabled ?? process.env.PANGANRESCUE_ENABLE_DEMO_RESEED === "true") &&
+    Boolean(cronSecret?.trim()) &&
+    checkServiceRole();
   const aiLive = Boolean(geminiApiKey?.trim());
 
   const features: HealthResponse["features"] = {
@@ -188,7 +193,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "healthy",
       service: "panganrescue",
-      version: "2.0.0",
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "demo_mode",
@@ -210,7 +215,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
       return {
         status: "degraded",
         service: "panganrescue",
-        version: "2.0.0",
+        version: packageInfo.version,
         checkedAt: now.toISOString(),
         database: {
           status: "degraded",
@@ -229,7 +234,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "healthy",
       service: "panganrescue",
-      version: "2.0.0",
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "connected",
@@ -247,7 +252,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "degraded",
       service: "panganrescue",
-      version: "2.0.0",
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "degraded",

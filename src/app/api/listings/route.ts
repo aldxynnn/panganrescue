@@ -49,7 +49,10 @@ export async function GET(request: Request) {
       }
 
       const listings = await listSurplusListings(auth.supabase, parsedQuery.data, {
-        donorId: auth.user.id,
+        donorId:
+          auth.profile.role === "admin" && parsedQuery.data.scope === "all"
+            ? undefined
+            : auth.user.id,
       });
       return NextResponse.json({ listings });
     }

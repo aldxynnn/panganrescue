@@ -64,13 +64,13 @@ export default function ForgotPasswordPage() {
           </Link>
           <div className="flex items-center gap-2.5">
             <LanguageToggle />
-            <Link href="/" className="hidden sm:inline-flex">
+            <Link href="/" className="hidden sm:inline-flex lg:hidden">
               <PanganRescueLogo size="sm" />
             </Link>
           </div>
         </div>
 
-        <Card className="min-w-0">
+        <Card className="pr-auth-form min-w-0">
           <CardHeader>
             <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/20 bg-brand-mint px-2.5 py-0.5 text-xs font-semibold text-brand">
               <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

@@ -5,7 +5,7 @@ import {
   type DuplicateListingPrefill,
 } from "@/lib/domain/listing-prefill";
 import { uuidParamSchema } from "@/lib/validators/listing";
-import { getSurplusListingById } from "@/services/listings";
+import { getSurplusListingById, parseGeographyPoint } from "@/services/listings";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,7 @@ export default async function NewListingPage({ searchParams }: NewListingPagePro
   return (
     <CreateListingForm
       defaultAddress={profile.address}
+      defaultPin={parseGeographyPoint(profile.location)}
       initialPrefill={initialPrefill}
       duplicatedFromTitle={duplicatedFromTitle}
     />

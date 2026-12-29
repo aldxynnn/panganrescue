@@ -14,7 +14,6 @@ import {
   type MapStyleTier,
 } from "@/lib/domain/map-clustering";
 import {
-  CORRIDOR_PRESETS,
   RADIUS_OPTIONS_KM,
   createRadiusCircleGeoJson,
   formatDistanceKm,
@@ -1044,7 +1043,7 @@ function RescueMapInner({
     >
       {/* Docked Map Toolbar (Full Mode Only) */}
       {!isPreview ? (
-        <div className="shrink-0 space-y-2 border-b border-border bg-surface p-3">
+        <div className="pr-map-tools shrink-0 border-b border-border bg-surface p-3">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -1063,34 +1062,6 @@ function RescueMapInner({
               )}
               {dict.rescue.nearMe}
             </button>
-
-            {CORRIDOR_PRESETS.map((preset) => {
-              const isActive =
-                Math.abs(center.latitude - preset.latitude) < 0.01 &&
-                Math.abs(center.longitude - preset.longitude) < 0.01;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    setGeoError(null);
-                    onCenterChange?.(
-                      { latitude: preset.latitude, longitude: preset.longitude },
-                      preset.label,
-                    );
-                  }}
-                  className={cn(
-                    "min-h-[40px] shrink-0 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors",
-                    isActive
-                      ? "border-brand bg-brand-mint font-semibold text-brand"
-                      : "border-border bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary",
-                  )}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">

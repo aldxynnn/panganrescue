@@ -60,9 +60,24 @@ describe("handleReseedDemoCron (/api/cron/reseed-demo)", () => {
     expect(body.error.code).toBe("UNAUTHORIZED");
   });
 
+  it("skips scheduled writes unless the database is explicitly configured for demos", async () => {
+    const response = await handleReseedDemoCron(makeCronRequest("Bearer " + VALID_SECRET), {
+      cronSecret: VALID_SECRET,
+      demoReseedEnabled: false,
+      isConfigured: () => true,
+      isServiceRoleConfigured: () => true,
+      executeReseedRpc: async () => {
+        throw new Error("unexpected demo reseed");
+      },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "skipped", reason: "demo_reseed_disabled" });
+  });
+
   it("returns 503 JSON when service-role Supabase config is unavailable", async () => {
     const response = await handleReseedDemoCron(makeCronRequest(`Bearer ${VALID_SECRET}`), {
       cronSecret: VALID_SECRET,
+      demoReseedEnabled: true,
       isConfigured: () => true,
       isServiceRoleConfigured: () => false,
     });
@@ -74,6 +89,7 @@ describe("handleReseedDemoCron (/api/cron/reseed-demo)", () => {
   it("returns 500 JSON when reseed_demo_corridor_listings RPC fails", async () => {
     const response = await handleReseedDemoCron(makeCronRequest(`Bearer ${VALID_SECRET}`), {
       cronSecret: VALID_SECRET,
+      demoReseedEnabled: true,
       isConfigured: () => true,
       isServiceRoleConfigured: () => true,
       executeReseedRpc: async () => ({
@@ -89,6 +105,7 @@ describe("handleReseedDemoCron (/api/cron/reseed-demo)", () => {
   it("returns 200 JSON with validated reseed summary on authorized invocation", async () => {
     const response = await handleReseedDemoCron(makeCronRequest(`Bearer ${VALID_SECRET}`), {
       cronSecret: VALID_SECRET,
+      demoReseedEnabled: true,
       isConfigured: () => true,
       isServiceRoleConfigured: () => true,
       executeReseedRpc: async () => ({

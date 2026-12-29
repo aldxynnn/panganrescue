@@ -17,6 +17,7 @@ async function loadLandingData(): Promise<{
   listings: NearbySurplusListing[];
   listingsSource: "supabase" | "demo";
   isAuthenticated: boolean;
+  canDonate?: boolean;
 }> {
   const wideQuery = {
     lat: DEFAULT_SEARCH_COORDINATES.latitude,
@@ -39,11 +40,17 @@ async function loadLandingData(): Promise<{
       findNearbySurplusListings(supabase, wideQuery),
     ]);
 
+    const profile = userResult.user
+      ? (await supabase.from("profiles").select("role").eq("id", userResult.user.id).maybeSingle())
+          .data
+      : null;
+    const canDonate = profile?.role === "donor" || profile?.role === "admin";
     if (liveListings.length === 0) {
       return {
         listings: getDemoNearbySurplusListings(wideQuery),
         listingsSource: "demo",
         isAuthenticated: Boolean(userResult.user),
+        canDonate,
       };
     }
 
@@ -51,6 +58,7 @@ async function loadLandingData(): Promise<{
       listings: liveListings,
       listingsSource: "supabase",
       isAuthenticated: Boolean(userResult.user),
+      canDonate,
     };
   } catch {
     return {
@@ -70,7 +78,7 @@ export default async function HomePage() {
 
   const { totals } = impactResult.summary;
   const displayedUrgentCount =
-    landingData.listingsSource === impactResult.source
+    impactResult.source === "supabase" || landingData.listingsSource === "demo"
       ? totals.active_urgent_count
       : landingData.listings.filter(
           (item) => item.remaining_ms > 0 && item.visual_urgency === "critical",
@@ -80,6 +88,9 @@ export default async function HomePage() {
     <div className="flex min-h-svh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <PublicHeader activePath="/" isAuthenticated={landingData.isAuthenticated} />
       <LandingContent
+        canDonate={!!landingData.canDonate}
+        authenticated={landingData.isAuthenticated}
+        impactDemo={impactResult.source === "demo"}
         totals={totals}
         displayedUrgentCount={displayedUrgentCount}
         listings={landingData.listings}

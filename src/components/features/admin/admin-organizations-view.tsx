@@ -131,7 +131,9 @@ export function AdminOrganizationsView() {
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         <Card className="min-w-0">
           <CardContent className="p-3 sm:p-4">
-            <p className="truncate text-xs text-ink-secondary">{dict.admin.totalProfiles}</p>
+            <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]">
+              {dict.admin.totalProfiles}
+            </p>
             <p className="mt-1 font-mono text-xl font-bold text-ink-primary tabular-nums sm:text-2xl">
               {organizations.length}
             </p>
@@ -139,7 +141,9 @@ export function AdminOrganizationsView() {
         </Card>
         <Card className="min-w-0">
           <CardContent className="p-3 sm:p-4">
-            <p className="truncate text-xs text-ink-secondary">{dict.admin.verifiedPartners}</p>
+            <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]">
+              {dict.admin.verifiedPartners}
+            </p>
             <p className="mt-1 font-mono text-xl font-bold text-status-ok tabular-nums sm:text-2xl">
               {verifiedCount}
             </p>
@@ -147,7 +151,9 @@ export function AdminOrganizationsView() {
         </Card>
         <Card className="min-w-0">
           <CardContent className="p-3 sm:p-4">
-            <p className="truncate text-xs text-ink-secondary">{dict.admin.pendingReview}</p>
+            <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]">
+              {dict.admin.pendingReview}
+            </p>
             <p className="mt-1 font-mono text-xl font-bold text-status-urgentInk tabular-nums sm:text-2xl">
               {pendingCount}
             </p>

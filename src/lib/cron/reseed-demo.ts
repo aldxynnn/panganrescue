@@ -27,6 +27,7 @@ const reseedSummarySchema = z.object({
 
 export interface ReseedCronDependencies {
   cronSecret?: string;
+  demoReseedEnabled?: boolean;
   isConfigured?: () => boolean;
   isServiceRoleConfigured?: () => boolean;
   executeReseedRpc?: () => Promise<{
@@ -78,6 +79,12 @@ export async function handleReseedDemoCron(
       },
       { status: 401 },
     );
+  }
+
+  // A scheduled request must never rewrite real listings by default.
+  const enabled = deps.demoReseedEnabled ?? process.env.PANGANRESCUE_ENABLE_DEMO_RESEED === "true";
+  if (!enabled) {
+    return NextResponse.json({ status: "skipped", reason: "demo_reseed_disabled" });
   }
 
   const checkConfigured = deps.isConfigured ?? isSupabaseConfigured;

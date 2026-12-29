@@ -8,7 +8,11 @@ function buildContentSecurityPolicy(): string {
     " ",
   );
 
+  const api = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const localApi =
+    api && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(api) ? new URL(api).origin : "";
   const connectSrc = [
+    ...(localApi ? [localApi, localApi.replace("http:", "ws:")] : []),
     "'self'",
     "https://*.supabase.co",
     "wss://*.supabase.co",
@@ -28,7 +32,9 @@ function buildContentSecurityPolicy(): string {
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    "img-src 'self' data: blob: https://*.supabase.co https://tiles.openfreemap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com",
+    "img-src 'self' data: blob: " +
+      localApi +
+      " https://*.supabase.co https://tiles.openfreemap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com",
     `connect-src ${connectSrc}`,
     "worker-src 'self' blob:",
     "child-src 'self' blob:",

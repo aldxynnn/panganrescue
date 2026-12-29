@@ -9,9 +9,9 @@ import { fetchPublicImpactSummary } from "@/services/impact";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Live Public Impact",
+  title: "Dampak bersama",
   description:
-    "Live verified food surplus weight rescued, meal portions delivered, CO2e avoided, and street-outreach impact ledger.",
+    "Lihat jumlah porsi yang disalurkan, berat makanan, dan perkiraan emisi yang dihindari.",
 };
 
 async function hasSignedInSession(): Promise<boolean> {

@@ -199,7 +199,7 @@ export function ClaimsTrackerView({
       </div>
 
       {/* Realtime Urgent Surplus Opt-In Alert Toggle */}
-      <UrgentSurplusAlertControl rescueHref="/dashboard/rescue" />
+      <UrgentSurplusAlertControl compact rescueHref="/dashboard/rescue" />
 
       {actionError ? (
         <OperationalErrorState
@@ -270,7 +270,7 @@ export function ClaimsTrackerView({
               typeof claim.pod_distance_m === "number" && Number.isFinite(claim.pod_distance_m);
 
             return (
-              <Card key={claim.id} className="min-w-0">
+              <Card key={claim.id} className="pr-claim min-w-0">
                 <CardContent className="space-y-4 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
@@ -349,6 +349,59 @@ export function ClaimsTrackerView({
                   ) : null}
 
                   {/* Delivered POD Geofence Verification Badge */}
+                  {claim.status === "delivered" && (
+                    <details className="pr-receipt">
+                      <summary>
+                        {locale === "id" ? "Jejak porsi" : "Portion trail"} ·{" "}
+                        {claim.claimed_portions} {dict.common.portionsUnit}
+                      </summary>
+                      <div className="pr-proof">
+                        <span>
+                          {claim.claimed_portions} <em>{dict.common.portionsUnit}</em>
+                        </span>
+                        <b>
+                          <CheckCircle2 size={18} />
+                          {locale === "id" ? "Diterima" : "Received"}
+                        </b>
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>{locale === "id" ? "Dapur" : "Kitchen"}</dt>
+                          <dd>{claim.donor?.organization_name ?? claim.donor?.full_name ?? "–"}</dd>
+                        </div>
+                        <div>
+                          <dt>{locale === "id" ? "Makanan" : "Food"}</dt>
+                          <dd>{claim.listing?.title ?? "–"}</dd>
+                        </div>
+                        <div>
+                          <dt>{locale === "id" ? "Diklaim" : "Claimed"}</dt>
+                          <dd>
+                            {new Date(claim.claimed_at).toLocaleString(
+                              locale === "id" ? "id-ID" : "en-GB",
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{locale === "id" ? "Diterima" : "Received"}</dt>
+                          <dd>
+                            {claim.delivered_at
+                              ? new Date(claim.delivered_at).toLocaleString(
+                                  locale === "id" ? "id-ID" : "en-GB",
+                                )
+                              : "–"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{locale === "id" ? "Penerima" : "Recipient"}</dt>
+                          <dd>
+                            {claim.recipient?.organization_name ??
+                              claim.recipient?.full_name ??
+                              "–"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </details>
+                  )}
                   {claim.status === "delivered" && hasPodDistance ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge

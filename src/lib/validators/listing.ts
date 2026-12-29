@@ -159,6 +159,7 @@ export const listingsQuerySchema = z.object({
   urgency: z.enum(["ok", "urgent", "critical", "available"]).optional(),
   include_expired: z.enum(["true", "false"]).optional(),
   mine: z.enum(["true", "false"]).optional(),
+  scope: z.literal("all").optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
