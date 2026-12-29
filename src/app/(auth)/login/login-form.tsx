@@ -11,6 +11,7 @@ import {
   Loader2,
   ShieldCheck,
   Truck,
+  CirclePlay,
   UserCheck,
   UtensilsCrossed,
 } from "lucide-react";
@@ -56,7 +57,7 @@ const DEMO_ACCOUNTS = [
 type DemoRoleKey = (typeof DEMO_ACCOUNTS)[number]["role"];
 
 function LoginFormContent({ demoPassword }: { demoPassword: string }) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const searchParams = useSearchParams();
   const setupRequired = searchParams.get("setup") === "required";
   const [serverError, setServerError] = useState<string | null>(null);
@@ -220,6 +221,12 @@ function LoginFormContent({ demoPassword }: { demoPassword: string }) {
                 )}
               </Button>
             </form>
+            <Button asChild variant="outline" className="mt-3 w-full">
+              <Link href="/coba" prefetch={false}>
+                <CirclePlay size={18} aria-hidden />
+                {locale === "id" ? "Coba tanpa daftar" : "Try without signing up"}
+              </Link>
+            </Button>
 
             <p className="mt-5 border-t border-border pt-4 text-center text-sm text-ink-secondary">
               {dict.auth.newPartnerPrompt}{" "}

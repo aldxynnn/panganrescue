@@ -16,7 +16,7 @@ export default defineConfig({
   projects: [
     {
       name: "e2e",
-      testMatch: /\/(critical-flows|a11y)\.spec\.ts/,
+      testMatch: /\/(critical-flows|a11y|role-demo)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {

@@ -4,6 +4,14 @@ All notable changes to **PanganRescue** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-29
+
+### Added
+
+- Visitors can choose **Coba tanpa daftar** on the sign-in page or open [the simulation](https://panganrescue.vercel.app/coba) directly. They can publish, claim and deliver a sample donation, then review partner applications.
+- The simulation keeps progress in memory across role changes. Resetting or reloading clears the tab's progress. No Supabase account or database access is required.
+- Desktop and mobile browser tests cover the four roles, invalid portions, reset, language switching and network isolation.
+
 ## [3.0.0] - 2026-12-29
 
 ### Added
@@ -79,6 +87,7 @@ Apply [migration 009](supabase/migrations/009_split_portions.sql), the [producti
 - Migrations `001`–`004`: PostGIS radius matching (`find_nearby_surplus_listings`), atomic `SELECT ... FOR UPDATE` claiming (`claim_surplus_listing`), QR handover + 3-point Food Safety Checklist RPCs, magic-byte image upload validation, zero-PII public impact summary (`get_public_impact_summary`), and hardened `FORCE ROW LEVEL SECURITY`.
 - Bilingual `ID | EN` interface, custom brandmark, installable mobile-first PWA (`/offline`, `manifest.webmanifest`), GitHub Actions CI, and Playwright E2E + WCAG 2.1 AA testing foundation.
 
+[3.1.0]: https://github.com/aldxynnn/panganrescue/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/aldxynnn/panganrescue/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/aldxynnn/panganrescue/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/aldxynnn/panganrescue/releases/tag/v1.0.0
