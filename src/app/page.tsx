@@ -78,7 +78,7 @@ export default async function HomePage() {
 
   const { totals } = impactResult.summary;
   const displayedUrgentCount =
-    landingData.listingsSource === impactResult.source
+    impactResult.source === "supabase" || landingData.listingsSource === "demo"
       ? totals.active_urgent_count
       : landingData.listings.filter(
           (item) => item.remaining_ms > 0 && item.visual_urgency === "critical",

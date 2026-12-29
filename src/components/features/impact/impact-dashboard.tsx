@@ -257,14 +257,14 @@ export function ImpactDashboard({ initialSummary, initialSource }: ImpactDashboa
               {dict.impact.eyebrow}
             </span>
             <Badge
-              variant={realtimeStatus === "subscribed" ? "ok" : "default"}
+              variant={source === "supabase" && realtimeStatus === "subscribed" ? "ok" : "default"}
               className="font-mono uppercase tracking-wider"
             >
               <Radio className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              {realtimeStatus === "subscribed"
-                ? dict.impact.realtimeBadge
-                : source === "demo"
-                  ? dict.impact.demoBadge
+              {source === "demo"
+                ? dict.impact.demoBadge
+                : realtimeStatus === "subscribed"
+                  ? dict.impact.realtimeBadge
                   : dict.impact.verifiedBadge}
             </Badge>
           </div>

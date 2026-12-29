@@ -832,7 +832,11 @@ export function RescueWorkspace({
                 </Button>
               ) : (
                 <span className="text-sm self-center">
-                  {dataSource === "demo" ? dict.rescue.demoData : dict.rescue.recipientOnlyHint}
+                  {dataSource === "demo"
+                    ? id
+                      ? "Ini contoh penawaran. Makanan ini tidak bisa diklaim."
+                      : "This is a sample offer. It cannot be claimed."
+                    : dict.rescue.recipientOnlyHint}
                 </span>
               )}
             </DialogFooter>

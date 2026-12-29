@@ -58,6 +58,7 @@ export interface HealthDependencies {
   isConfigured?: () => boolean;
   isServiceRoleConfigured?: () => boolean;
   cronSecret?: string;
+  demoReseedEnabled?: boolean;
   geminiApiKey?: string;
   geminiModel?: string;
   probePostgis?: () => Promise<PostgisProbeOutcome>;
@@ -150,7 +151,10 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     DEFAULT_GEMINI_MODEL;
   const now = (deps.now ?? (() => new Date()))();
 
-  const cronEnabled = Boolean(cronSecret?.trim()) && checkServiceRole();
+  const cronEnabled =
+    (deps.demoReseedEnabled ?? process.env.PANGANRESCUE_ENABLE_DEMO_RESEED === "true") &&
+    Boolean(cronSecret?.trim()) &&
+    checkServiceRole();
   const aiLive = Boolean(geminiApiKey?.trim());
 
   const features: HealthResponse["features"] = {

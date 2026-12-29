@@ -74,6 +74,7 @@ describe("/api/health Contract & Zero-Secret Guarantees", () => {
       isConfigured: () => true,
       isServiceRoleConfigured: () => true,
       cronSecret: secretCron,
+      demoReseedEnabled: true,
       geminiApiKey: secretGemini,
       geminiModel: "gemini-2.5-flash",
       probePostgis: async () => ({
