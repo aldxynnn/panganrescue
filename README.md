@@ -6,11 +6,13 @@
 [![Latest release](https://img.shields.io/github/v/release/aldxynnn/panganrescue?color=103d2c)](https://github.com/aldxynnn/panganrescue/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-103d2c)](LICENSE)
 
-[Open the app](https://panganrescue.vercel.app) · [Find food](https://panganrescue.vercel.app/rescue) · [View impact](https://panganrescue.vercel.app/impact) · [Try the sandbox](https://panganrescue.vercel.app/demo)
+[Open the app](https://panganrescue.vercel.app) · [Find food](https://panganrescue.vercel.app/rescue) · [View impact](https://panganrescue.vercel.app/impact) · [Try all four roles](https://panganrescue.vercel.app/coba)
 
 ![PanganRescue showing a kitchen preparing a meal for pickup](docs/screenshots/landing-desktop.png)
 
 ## How a rescue works
+
+Choose **Coba tanpa daftar** on the sign-in page to explore all four roles without an account. Publish a sample donation, switch roles to claim and deliver it, then review sample partners as an admin. Progress stays in the current tab and resets on reload. No database setup or credentials are required.
 
 A kitchen has 36 meals ready in Menteng. One community needs 12. PanganRescue reserves those 12 and lists the remaining 24 for another pickup, with the original deadline and storage instructions. A courier verifies the handover, then records delivery.
 
