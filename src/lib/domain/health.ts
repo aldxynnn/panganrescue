@@ -1,4 +1,4 @@
-import { version } from "../../../package.json";
+import packageInfo from "../../../package.json";
 import { z } from "@/lib/zod";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/domain/ai-food-analysis";
 import { POD_GEOFENCE_RADIUS_METERS } from "@/lib/domain/pod-geofence";
@@ -193,7 +193,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "healthy",
       service: "panganrescue",
-      version,
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "demo_mode",
@@ -215,7 +215,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
       return {
         status: "degraded",
         service: "panganrescue",
-        version,
+        version: packageInfo.version,
         checkedAt: now.toISOString(),
         database: {
           status: "degraded",
@@ -234,7 +234,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "healthy",
       service: "panganrescue",
-      version,
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "connected",
@@ -252,7 +252,7 @@ export async function collectSystemHealth(deps: HealthDependencies = {}): Promis
     return {
       status: "degraded",
       service: "panganrescue",
-      version,
+      version: packageInfo.version,
       checkedAt: now.toISOString(),
       database: {
         status: "degraded",
