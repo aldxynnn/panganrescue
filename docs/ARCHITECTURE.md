@@ -1,6 +1,6 @@
 # PanganRescue — Architecture & Engineering Standards
 
-This document defines the technical architecture, database migrations, security guardrails, observability conventions, and repository standards for **PanganRescue v2.0.0** (Web App + Installable Mobile-First PWA).
+This document defines the technical architecture, database migrations, security guardrails, observability conventions, and repository standards for **PanganRescue** (Web App + Installable Mobile-First PWA).
 
 ## 1. Product Model
 
@@ -19,7 +19,7 @@ PanganRescue is a real-time food surplus rescue and redistribution platform serv
 - **AI, QR & Reporting:** Google Gemini Vision API (deterministic heuristic fallback), `jsqr` + WebRTC camera modal, `qrcode.react`, `jspdf` ESG/CSR PDF certificates
 - **Backend & Geospatial:** Supabase (PostgreSQL + **PostGIS** `geography(Point, 4326)` GiST indexes + Supabase Auth + Realtime + Storage + `FORCE RLS` + SQL RPCs)
 - **Client State & Validation:** TanStack Query v5, React Hook Form, Zod v4 configured with `jitless: true` (`src/lib/zod.ts`)
-- **Quality & DevOps:** Vitest (`108` unit tests / `17` files), Playwright (`28` E2E, CSP, and `@axe-core/playwright` WCAG 2.1 AA tests), ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
+- **Quality & DevOps:** Vitest, Playwright with axe-core, ESLint 9, Prettier, GitHub Actions CI, Vercel + 4-hour Vercel Cron (`vercel.json`)
 
 ## 3. Repository Structure
 
@@ -31,11 +31,11 @@ panganrescue/
 │   └── workflows/ci.yml            # Lint, typecheck, unit test, format, build, E2E + a11y
 ├── docs/
 │   ├── ARCHITECTURE.md             # System architecture, migrations, and security model
-│   └── screenshots/                # High-DPI Playwright product screenshots
+│   └── screenshots/                # Desktop and mobile product screenshots
 ├── public/                         # PWA manifest, icons, service worker, static assets
 ├── supabase/
-│   ├── migrations/                 # Ordered SQL migrations (001 through 008)
-│   └── seed.sql                    # Realistic Jabodetabek & Bandung demo dataset
+│   ├── migrations/                 # Ordered SQL migrations (001 through 009)
+│   └── seed.sql                    # Isolated test data with opt-in demo sign-in
 ├── src/
 │   ├── app/                        # App Router pages (/, /rescue, /impact, /engineering, /demo, /dashboard, /privacy) & /api/* handlers
 │   ├── components/
@@ -55,7 +55,8 @@ panganrescue/
 │   ├── services/                   # Data-access & mutation service layer
 │   └── types/                      # Supabase & domain TypeScript types
 ├── tests/
-│   ├── unit/                       # 17 Vitest suites (108 tests)
+│   ├── unit/                       # Vitest unit and API tests
+│   ├── integration/                # Database assertions in rollback-only transactions
 │   └── e2e/                        # Playwright critical flows, CSP, axe-core WCAG 2.1 AA, screenshot suite
 ├── CHANGELOG.md
 ├── SECURITY.md
@@ -63,7 +64,7 @@ panganrescue/
 └── README.md
 ```
 
-## 4. Database Migrations & Data Layer (`001`–`008`)
+## 4. Database Migrations & Data Layer (`001`–`009`)
 
 All database schema changes are versioned in `supabase/migrations/` and strictly adhere to PostgreSQL least-privilege patterns (explicit `search_path`, scalar `(select auth.uid())`, explicit `TO` clauses, and `FORCE ROW LEVEL SECURITY`):
 
@@ -77,6 +78,7 @@ All database schema changes are versioned in `supabase/migrations/` and strictly
 | `006_profile_signup_location.sql`        | Upgrades `handle_new_user()` trigger to validate and store `geography(Point, 4326)` signup coordinates captured via the Register Map Pin Picker.                                                                                                                                                                                                                                                                                      |
 | `007_pod_geofence.sql`                   | Adds `pod_lat`, `pod_lng`, `pod_distance_m`, and `pod_geofence_verified` columns + range/pairing constraints to `claims`; scopes courier/recipient POD uploads to `<auth.uid()>` folder; upgrades `confirm_claim_delivery()` with server-authoritative PostGIS `<= 250 m` geofence check.                                                                                                                                             |
 | `008_audit_logs_and_showcase.sql`        | Creates append-only `public.audit_logs` with `FORCE ROW LEVEL SECURITY` (admin-only `SELECT`, zero client writes) and automatic zero-PII triggers (`listing.created`, `claim.*`, `profile.verified`, `system.demo_reseed`); adds public read-only `get_system_health_telemetry()` RPC; creates isolated `private.concurrency_simulation_slots` scratch table and `service_role`-only `FOR UPDATE` lock-probe RPCs for `/engineering`. |
+| `009_split_portions.sql`                 | Under the listing row lock, a partial claim reserves only its share of portions and weight. A new available listing receives the balance with the same location, image, notes, category, storage and expiry. A stale claim against the first ID fails. Each batch has a separate handover.                                                                                                                                            |
 
 ## 5. Security, Concurrency & Reliability Guardrails (Non-Negotiable)
 

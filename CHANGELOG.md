@@ -4,6 +4,33 @@ All notable changes to **PanganRescue** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Recipients can reserve part of a batch. Migration `009_split_portions.sql` keeps the original pickup details and deadline on the remaining offer and divides the weight between the two batches.
+- A transaction test checks portion and weight totals, permissions, stale claims and independent handovers.
+
+### Changed
+
+- Updated the homepage, food gallery, map, sign-in flow, PWA icons and all four dashboards for desktop and mobile.
+- Simplified public navigation and the privacy page in Indonesian and English. Developer resources live in the repository.
+- Added a portion preview and clearer feedback for slow connections and interrupted claims.
+
+### Fixed
+
+- Prevented offline claims from being sent automatically when a connection resumes.
+- Kept the list and map controls inactive until the page is ready for input.
+
+### Security
+
+- Clear dashboard data when a user signs out or switches accounts across tabs.
+- Require an explicit public demo password to enable login shortcuts. New seed accounts receive random passwords by default. Existing accounts need separate rotation.
+
+### Upgrade
+
+Apply [migration 009](supabase/migrations/009_split_portions.sql) before deploying. Review the [demo configuration](README.md#connect-supabase) if you maintain an isolated sandbox.
+
 ## [2.0.0] - 2026-12-09
 
 ### Added
@@ -50,5 +77,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Migrations `001`–`004`: PostGIS radius matching (`find_nearby_surplus_listings`), atomic `SELECT ... FOR UPDATE` claiming (`claim_surplus_listing`), QR handover + 3-point Food Safety Checklist RPCs, magic-byte image upload validation, zero-PII public impact summary (`get_public_impact_summary`), and hardened `FORCE ROW LEVEL SECURITY`.
 - Bilingual `ID | EN` interface, custom brandmark, installable mobile-first PWA (`/offline`, `manifest.webmanifest`), GitHub Actions CI, and Playwright E2E + WCAG 2.1 AA testing foundation.
 
+[Unreleased]: https://github.com/aldxynnn/panganrescue/compare/v2.0.0...main
 [2.0.0]: https://github.com/aldxynnn/panganrescue/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/aldxynnn/panganrescue/releases/tag/v1.0.0

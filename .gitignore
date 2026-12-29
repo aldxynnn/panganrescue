@@ -27,3 +27,8 @@ debug.log
 
 # Local Supabase CLI link metadata
 supabase/.temp/
+supabase/.branches/
+
+# Local design studies and exported previews
+/redesign/
+/PanganRescue-*.zip

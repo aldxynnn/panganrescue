@@ -1,8 +1,11 @@
+---
 name: Bug Report
-about: Report a bug, RLS/security issue (non-sensitive), or UI regression in PanganRescue
+about: Report a functional or visual regression in PanganRescue
 title: "fix: "
 labels: ["bug"]
 ---
+
+For security issues, use [private vulnerability reporting](https://github.com/aldxynnn/panganrescue/security/advisories/new). Remove personal data and credentials from screenshots and logs.
 
 ## Summary
 
