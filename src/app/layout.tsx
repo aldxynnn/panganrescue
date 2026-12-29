@@ -1,21 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/app-providers";
 import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 import "./design.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
+  weight: "200 800",
   variable: "--font-jakarta",
   display: "swap",
 });
 
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  style: ["normal", "italic"],
+const newsreader = localFont({
+  src: [
+    { path: "./fonts/newsreader-latin.woff2", weight: "500 600", style: "normal" },
+    { path: "./fonts/newsreader-latin-italic.woff2", weight: "500 600", style: "italic" },
+  ],
+  adjustFontFallback: "Times New Roman",
   variable: "--font-editorial",
   display: "swap",
 });

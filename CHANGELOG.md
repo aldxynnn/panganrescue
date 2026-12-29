@@ -4,6 +4,12 @@ All notable changes to **PanganRescue** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] - 2026-12-29
+
+### Fixed
+
+- Bundled the Latin fonts for Plus Jakarta Sans and Newsreader with the app so builds no longer depend on Google Fonts. The files and their SIL Open Font Licenses are in [src/app/fonts](src/app/fonts).
+
 ## [3.1.0] - 2026-12-29
 
 ### Added
@@ -87,6 +93,7 @@ Apply [migration 009](supabase/migrations/009_split_portions.sql), the [producti
 - Migrations `001`–`004`: PostGIS radius matching (`find_nearby_surplus_listings`), atomic `SELECT ... FOR UPDATE` claiming (`claim_surplus_listing`), QR handover + 3-point Food Safety Checklist RPCs, magic-byte image upload validation, zero-PII public impact summary (`get_public_impact_summary`), and hardened `FORCE ROW LEVEL SECURITY`.
 - Bilingual `ID | EN` interface, custom brandmark, installable mobile-first PWA (`/offline`, `manifest.webmanifest`), GitHub Actions CI, and Playwright E2E + WCAG 2.1 AA testing foundation.
 
+[3.1.1]: https://github.com/aldxynnn/panganrescue/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/aldxynnn/panganrescue/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/aldxynnn/panganrescue/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/aldxynnn/panganrescue/compare/v1.0.0...v2.0.0
