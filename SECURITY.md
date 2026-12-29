@@ -20,7 +20,7 @@ We aim to acknowledge reports within 48 hours and provide a remediation timeline
 
 PanganRescue implements defense-in-depth across the database, API, observability, and browser layers:
 
-### 1. Database Row Level Security & Append-Only Audit Trail (`001`–`009`)
+### 1. Database access and audit trail
 
 - **`FORCE ROW LEVEL SECURITY` Everywhere:** Enabled and forced across `profiles`, `surplus_listings`, `claims`, `impact_events` (`004_rls_hardening.sql`), and `audit_logs` (`008_audit_logs_and_showcase.sql`), using non-recursive `SECURITY DEFINER` helpers (`private.current_user_role()`) with explicit `search_path`, scalar `(select auth.uid())`, and explicit `TO` role clauses.
 - **Admin-Only `audit_logs` with Zero Client Writes:** `REVOKE ALL` is applied for `public`, `anon`, and `authenticated`, granting only `SELECT` to `authenticated` guarded by `audit_logs_admin_select` (`(select private.current_user_role()) = 'admin'`). All entries are appended exclusively via internal `private.record_audit_log()` triggers (`listing.created`, `claim.*`, `profile.verified`, `system.demo_reseed`), which strip sensitive keys (`email`, `phone`, `whatsapp`, `ip`, `address`, `pickup_address`, `password`, `token`, `secret`, `authorization`) before persistence.
@@ -47,11 +47,15 @@ PanganRescue implements defense-in-depth across the database, API, observability
 - **PII-Redacted Structured JSON Logger (`src/lib/observability/logger.ts`):** Server-side structured logs recursively redact sensitive keys (`password`, `secret`, `token`, `api_key`, `authorization`, `cookie`, `jwt`, `session`, `email`, `phone`, `whatsapp`, `ip`, `pickup_address`) and scrub inline Bearer tokens, JWTs, provider API keys (`sb_secret_`, `AIza`, `sk-`, `ghp_`, etc.), emails, and phone numbers, while omitting raw stack traces.
 - **Zero-PII Public RPCs:** `get_public_impact_summary()` and `get_system_health_telemetry()` strip personal contact details, exact street addresses, and secrets before returning public impact or health telemetry.
 
+## PostGIS reference data
+
+When PostGIS is installed in `public`, the [production migration](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) installs a PostgREST pre-request hook that denies direct API requests to `spatial_ref_sys`. The hook applies to the REST Data API only. It leaves the extension and its ownership intact. Review other exposed interfaces before enabling them. If you already use a pre-request hook, compose the checks before applying this migration.
+
 ## Demo accounts and session changes
 
 Keep shared accounts in a separate Supabase project with synthetic data. The optional `PANGANRESCUE_PUBLIC_DEMO_PASSWORD` setting is sent to every visitor on the login page. Leave it unset in production. Without a session setting, the seed assigns independent random passwords to new accounts.
 
-If you used an older seed, disable or rotate shared accounts, including the demo administrator, and revoke their active sessions before introducing real users or data. Removing the login shortcuts does not invalidate old credentials. Never run the demo reseed job against operational data.
+If you used an older seed, disable or rotate shared accounts, including the demo administrator, and revoke their active sessions before introducing real users or data. Removing the login shortcuts does not invalidate old credentials. Keep `PANGANRESCUE_ENABLE_DEMO_RESEED` unset or false on operational databases. Scheduled requests then skip all demo writes, even with valid cron authorization.
 
 On sign-out or a change of account, open dashboards clear their query cache and reload the appropriate route. Server-side role checks and database policies enforce permissions independently.
 

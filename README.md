@@ -52,7 +52,7 @@ Open [localhost:3000](http://localhost:3000). The interface supports Indonesian 
 ### Connect Supabase
 
 1. Copy [`.env.example`](.env.example) to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and your app URL.
-2. Apply [migrations 001–009](supabase/migrations) in order. For an installation already on 008, apply [009_split_portions.sql](supabase/migrations/009_split_portions.sql) before deploying the updated app.
+2. Apply the [SQL migrations](supabase/migrations) in filename order. If upgrading from 008, run [009_split_portions.sql](supabase/migrations/009_split_portions.sql) and then the [production safeguards](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) before deploying.
 3. Configure Supabase Auth redirect URLs for your deployment. Restart the app after changing environment variables.
 
 Keep the service role key, cron secret and optional Gemini API key on the server. Leave the demo seed and scheduled demo refresh disabled on databases that hold real accounts or food offers.
@@ -67,9 +67,12 @@ Use a fresh local database with migrations applied. In a single `psql` session, 
 select set_config('panganrescue.demo_password', :'demo_password', false) is not null;
 \i supabase/seed.sql
 \i tests/integration/split-portions.sql
+\i tests/integration/production-guards.sql
 ```
 
 Set `PANGANRESCUE_PUBLIC_DEMO_PASSWORD` to the same value in your local environment and restart the app. This deliberately exposes the test accounts, including the demo admin, to everyone who can open the login page. Use only synthetic data.
+
+The optional scheduled refresh only runs with `PANGANRESCUE_ENABLE_DEMO_RESEED=true`, a cron secret and a service role key. This job replaces test listings. Never enable it on a live database.
 
 Without the session setting, the [seed](supabase/seed.sql) generates a separate random password for each new account. Rerunning the seed preserves existing passwords. Remove or rotate previously shared accounts before repurposing a demo environment.
 
@@ -95,6 +98,6 @@ npm run test:e2e
 npm audit --omit=dev
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) checks pull requests and pushes to the default branch. The browser suite covers public pages, sign-in and recovery, responsive layouts, security headers and automated accessibility checks. The [database regression test](tests/integration/split-portions.sql) runs separately in a seeded test database and rolls back its fixtures.
+[GitHub Actions](.github/workflows/ci.yml) checks pull requests and pushes to the default branch. The browser suite covers public pages, sign-in and recovery, responsive layouts, security headers and automated accessibility checks. The [split claim](tests/integration/split-portions.sql) and [production guard](tests/integration/production-guards.sql) tests run separately in a seeded test database and roll back their fixtures.
 
 [Contributing](CONTRIBUTING.md) · [Report a vulnerability privately](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
