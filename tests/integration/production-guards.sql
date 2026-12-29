@@ -12,6 +12,10 @@ begin
   perform set_config('request.path','/rpc/get_public_impact_summary',true);
   perform public.guard_postgis_reference_data();
   summary := public.get_public_impact_summary();
+  if (public.get_system_health_telemetry() ->> 'total_verified_rescues')::int
+    is distinct from (summary #>> '{totals,total_rescues}')::int then
+    raise exception 'Inconsistent delivery counts';
+  end if;
   if (summary #>> '{totals,total_rescues}')::int <> (
     select count(*) from public.impact_events where id not in (
     'cccc1111-1111-4111-8111-111111111105',

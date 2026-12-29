@@ -785,7 +785,7 @@ export const enDictionary: Dictionary = {
     eyebrow: "Architecture, Concurrency & Live Telemetry",
     title: "Interactive Engineering Showcase",
     subtitle:
-      "Live proof of PanganRescue v2.0 atomic anti-double-claim locking, PostGIS spatial query latency, and defense-in-depth security controls.",
+      "Live proof of PanganRescue atomic anti-double-claim locking, PostGIS spatial query latency, and defense-in-depth security controls.",
     refreshTelemetry: "Refresh Telemetry",
     refreshingTelemetry: "Measuring...",
     telemetrySectionTitle: "Live System Telemetry",

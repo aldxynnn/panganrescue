@@ -52,7 +52,7 @@ Open [localhost:3000](http://localhost:3000). The interface supports Indonesian 
 ### Connect Supabase
 
 1. Copy [`.env.example`](.env.example) to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and your app URL.
-2. Apply the [SQL migrations](supabase/migrations) in filename order. If upgrading from 008, run [009_split_portions.sql](supabase/migrations/009_split_portions.sql) and then the [production safeguards](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) before deploying.
+2. Apply the [SQL migrations](supabase/migrations) in filename order. If upgrading from 008, run [009_split_portions.sql](supabase/migrations/009_split_portions.sql), the [production safeguards](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) and [delivery counts](supabase/migrations/20261229095313_align_verified_delivery_counts.sql) before deploying.
 3. Configure Supabase Auth redirect URLs for your deployment. Restart the app after changing environment variables.
 
 Keep the service role key, cron secret and optional Gemini API key on the server. Leave the demo seed and scheduled demo refresh disabled on databases that hold real accounts or food offers.

@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrade
 
-Apply [migration 009](supabase/migrations/009_split_portions.sql) and the [production safeguards](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) before deploying. Review the [demo configuration](README.md#connect-supabase) if you maintain an isolated sandbox.
+Apply [migration 009](supabase/migrations/009_split_portions.sql), the [production safeguards](supabase/migrations/20261229094509_isolate_demo_activity_and_guard_postgis.sql) and [delivery counts](supabase/migrations/20261229095313_align_verified_delivery_counts.sql) before deploying. Review the [demo configuration](README.md#connect-supabase) if you maintain an isolated sandbox.
 
 ## [2.0.0] - 2026-12-09
 
