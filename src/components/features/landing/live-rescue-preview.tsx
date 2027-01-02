@@ -1,10 +1,10 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import { ArrowRight, MapPin, Package, ShieldCheck, Thermometer } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LiveCountdownBadge } from "@/components/features/countdown/live-countdown-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,26 +18,28 @@ import { useI18n } from "@/lib/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import type { NearbySurplusListing } from "@/services/matching";
 
+const MapPlaceholder = () => (
+  <div
+    className="flex h-full min-h-[340px] w-full flex-col justify-between bg-subtle p-4"
+    role="status"
+    aria-label="Loading interactive corridor map"
+  >
+    <div className="flex gap-2">
+      <Skeleton className="h-8 w-20 rounded-md" />
+      <Skeleton className="h-8 w-24 rounded-md" />
+    </div>
+    <div className="space-y-2">
+      <Skeleton className="h-4 w-44" />
+      <Skeleton className="h-3 w-56" />
+    </div>
+  </div>
+);
+
 const RescueMap = dynamic(
   () => import("@/components/features/map/rescue-map").then((mod) => mod.RescueMap),
   {
     ssr: false,
-    loading: () => (
-      <div
-        className="flex h-full min-h-[340px] w-full flex-col justify-between bg-subtle p-4"
-        role="status"
-        aria-label="Loading interactive corridor map"
-      >
-        <div className="flex gap-2">
-          <Skeleton className="h-8 w-20 rounded-md" />
-          <Skeleton className="h-8 w-24 rounded-md" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-44" />
-          <Skeleton className="h-3 w-56" />
-        </div>
-      </div>
-    ),
+    loading: MapPlaceholder,
   },
 );
 
@@ -77,6 +79,8 @@ interface LiveRescuePreviewProps {
 
 export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescuePreviewProps) {
   const { dict, locale } = useI18n();
+  const mapContainer = useRef<HTMLDivElement>(null);
+  const loadMap = useInView(mapContainer, { once: true, margin: "400px 0px" });
   const [cityFilter, setCityFilter] = useState<CorridorCity>("all");
   const [selectedId, setSelectedId] = useState<string>(listings[0]?.id ?? "");
 
@@ -133,16 +137,23 @@ export function LiveRescuePreview({ listings, source, initialNowIso }: LiveRescu
         </div>
 
         <div className="flex flex-1 flex-col">
-          <div className="relative h-[340px] w-full min-w-0 max-w-full overflow-hidden sm:h-[390px] lg:min-h-[420px] lg:flex-1">
-            <RescueMap
-              mode="preview"
-              fitBoundsKey={cityFilter}
-              listings={filteredListings}
-              center={corridorCenter}
-              radiusKm={DEFAULT_RADIUS_KM}
-              selectedListingId={activeListing?.id ?? null}
-              onSelectListing={setSelectedId}
-            />
+          <div
+            ref={mapContainer}
+            className="relative h-[340px] w-full min-w-0 max-w-full overflow-hidden sm:h-[390px] lg:min-h-[420px] lg:flex-1"
+          >
+            {loadMap ? (
+              <RescueMap
+                mode="preview"
+                fitBoundsKey={cityFilter}
+                listings={filteredListings}
+                center={corridorCenter}
+                radiusKm={DEFAULT_RADIUS_KM}
+                selectedListingId={activeListing?.id ?? null}
+                onSelectListing={setSelectedId}
+              />
+            ) : (
+              <MapPlaceholder />
+            )}
           </div>
 
           {/* Docked Active Listing Summary Footer */}

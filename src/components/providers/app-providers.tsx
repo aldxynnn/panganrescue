@@ -1,6 +1,5 @@
 "use client";
 
-import "@/lib/zod";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
